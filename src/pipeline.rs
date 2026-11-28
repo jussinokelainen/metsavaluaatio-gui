@@ -51,6 +51,19 @@ impl Valuation {
     }
 }
 
+/// Taustasäikeen työ: luo Tokio-runtime ja ajaa koko hakukanavan.
+pub fn run_worker(options: RunOptions, log_tx: Sender<String>) -> Result<Box<Valuation>, String> {
+    let runtime = tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()
+        .map_err(|error| format!("Taustasäikeen käynnistys epäonnistui: {error}"))?;
+
+    runtime
+        .block_on(run(options, log_tx))
+        .map(Box::new)
+        .map_err(|error| format!("{error:#}"))
+}
+
 /// Hakee kiinteistön tiedot, metsävarakuviot ja puustotiedot sekä laskee
 /// arvion. Eteneminen lähetetään `log`-kanavaan.
 pub async fn run(options: RunOptions, log_tx: Sender<String>) -> Result<Valuation> {

@@ -1,7 +1,7 @@
 //! Yhteiset värit ja pienet uudelleenkäytettävät UI-palaset.
 
 use gpui_kit::{
-    App, ClickEvent, FontWeight, Hsla, IntoElement, SharedString, Window,
+    AnyElement, App, ClickEvent, FontWeight, Hsla, IntoElement, SharedString, Window,
     component::{Icon, IconName},
     div,
     prelude::*,
@@ -58,6 +58,32 @@ pub fn amber() -> Hsla {
 
 pub fn accent() -> Hsla {
     rgb(ACCENT_HEX).into()
+}
+
+pub fn section_title(title: impl Into<SharedString>) -> AnyElement {
+    div()
+        .text_size(px(15.))
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_color(text())
+        .child(title.into())
+        .into_any_element()
+}
+
+pub fn field_label(label: impl Into<SharedString>) -> AnyElement {
+    div()
+        .text_size(px(12.))
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_color(muted())
+        .child(label.into())
+        .into_any_element()
+}
+
+pub fn muted_text(message: impl Into<SharedString>) -> AnyElement {
+    div()
+        .text_size(px(12.))
+        .text_color(muted())
+        .child(message.into())
+        .into_any_element()
 }
 
 /// Ensisijainen, koko leveyden painike.
@@ -218,4 +244,25 @@ pub fn stat_card(
                 .text_color(value_color)
                 .child(value.into()),
         )
+}
+
+/// Asetussivun kortti, johon yksittäiset asetukset ryhmitellään.
+pub fn settings_card(
+    title: &'static str,
+    description: impl Into<SharedString>,
+    body: impl IntoElement,
+) -> AnyElement {
+    div()
+        .flex()
+        .flex_col()
+        .gap_3()
+        .p_4()
+        .bg(panel())
+        .border_1()
+        .border_color(border())
+        .rounded_lg()
+        .child(section_title(title))
+        .child(muted_text(description))
+        .child(body)
+        .into_any_element()
 }

@@ -1,0 +1,1109 @@
+use color_eyre::Result;
+use gpui_kit::component::IconName;
+use gpui_kit::component::input::{Input, InputContentType, InputState};
+use gpui_kit::{
+    AnyElement, App, AppContext, Context, Entity, FontWeight, IntoElement, Render, ScrollHandle,
+    Window, div, prelude::*, px, rgb,
+};
+
+use std::collections::HashMap;
+use std::ops::Range;
+use std::path::PathBuf;
+use std::sync::mpsc::{self, Receiver};
+use std::time::Duration;
+
+use crate::form::{RunForm, prepare_run};
+use crate::pipeline::{self, RunOptions, Valuation, run_worker};
+use crate::settings::{self, GlobalOptions};
+use crate::ui::{
+    amber, bg, border, field_label, green, icon_button, input_bg, muted, muted_text, panel,
+    primary_button, red, secondary_button, section_title, settings_card, small_button, stat_card,
+    tab_button, text,
+};
+use crate::{VERSION, tables, util};
+
+/// Yläpalkin tilat.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Tab {
+    Stands,
+    Species,
+    Log,
+}
+
+pub enum ExportMessage {
+    Done(Vec<PathBuf>),
+    Error(String),
+}
+
+pub struct MetsavalApp {
+    // Asetukset
+    pub api_key_input: Entity<InputState>,
+    pub gpkg_age_input: Entity<InputState>,
+    pub settings_open: bool,
+    pub municipalities: HashMap<String, String>,
+    pub opts: GlobalOptions,
+
+    // Hakukanavan kentät
+    pub property_id: Entity<InputState>,
+    pub municipality_input: Entity<InputState>,
+    pub output_dir: Entity<InputState>,
+
+    // Tila
+    pub running: bool,
+    pub exporting: bool,
+    pub result: Option<Box<Valuation>>,
+    pub error: Option<String>,
+    pub notice: Option<String>,
+    pub logs: Vec<String>,
+    pub log_scroll: ScrollHandle,
+    pub tab: Tab,
+    pub exported: Vec<PathBuf>,
+
+    // Taustatyön kanavat
+    pub log_rx: Option<Receiver<String>>,
+    pub done_rx: Option<Receiver<Result<Box<Valuation>, String>>>,
+    pub export_rx: Option<Receiver<ExportMessage>>,
+}
+
+impl MetsavalApp {
+    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let mut opts = settings::load_options();
+        if opts.api_key.is_none() {
+            opts.api_key = Some(settings::load_cli_api_key().unwrap_or_default());
+            settings::save_options(&opts);
+        }
+        let output_dir_text = dirs::download_dir()
+            .or_else(dirs::home_dir)
+            .map(|path| path.display().to_string())
+            .unwrap_or_default();
+
+        let api_key_input = cx.new(|cx| {
+            InputState::new(window, cx)
+                .default_value(&opts.api_key.clone().unwrap_or_default())
+                .masked(true)
+        });
+
+        let gpkg_age_input =
+            cx.new(|cx| InputState::new(window, cx).default_value(opts.gpkg_age_days.to_string()));
+
+        let output_dir = cx.new(|cx| InputState::new(window, cx).default_value(&output_dir_text));
+
+        let app = Self {
+            api_key_input,
+            settings_open: opts.api_key.clone().unwrap_or_default().trim().is_empty(),
+            municipalities: settings::load_municipalities(),
+            opts,
+            gpkg_age_input,
+            property_id: cx.new(|cx| InputState::new(window, cx).placeholder("esim. 123-45-6-789")),
+            municipality_input: cx.new(|cx| InputState::new(window, cx).placeholder("Kunnan nimi")),
+            output_dir,
+            running: false,
+            exporting: false,
+            result: None,
+            error: None,
+            notice: None,
+            logs: Vec::new(),
+            log_scroll: ScrollHandle::new(),
+            tab: Tab::Stands,
+            exported: Vec::new(),
+            log_rx: None,
+            done_rx: None,
+            export_rx: None,
+        };
+
+        // Luo cache hakemiston jos sitä ei ole olemassa
+        let _ = util::create_cache_dir();
+
+        // Poistaa liian vanhat GeoPackaget
+        // TODO: Virheiden tarkistus ja niistä ilmottaminen jos tarvii
+        // ei pitäis tällä hetkellä olla iso ongelma jos palauttaa virheen,
+        // saattaa vaan käyttää yli 2 viikkoa vanhoja geopackageja vähän aikaa
+        let _ = util::clean_outdated_cache(app.opts.gpkg_age_days);
+
+        // Tekstikentät ovat omia GPUI-entiteettejään, joten niiden
+        // muutoksista pitää kertoa myös pää-näkymälle. Muuten esimerkiksi
+        // API-avaimen tila ja kunnan nimi eivät päivity kirjoittaessa.
+
+        app.start_background_poller(cx);
+        app
+    }
+
+    /// Taustasäikeiden kanavia pollataan säännöllisesti GPUI:n
+    /// foreground-executorissa.
+    fn start_background_poller(&self, cx: &mut Context<Self>) {
+        cx.spawn(async move |this, cx| {
+            loop {
+                cx.background_executor()
+                    .timer(Duration::from_millis(100))
+                    .await;
+
+                let alive = this.update(cx, |this, cx| {
+                    if this.poll() {
+                        cx.notify();
+                    }
+                });
+
+                if alive.is_err() {
+                    break;
+                }
+            }
+        })
+        .detach();
+    }
+
+    /// Tämänhetkinen kunta-koodi joko täydennetystä tai raa'asta tunnuksesta.
+    fn current_code(&self, cx: &App) -> Option<String> {
+        util::property_code(self.property_id.read(cx).value().as_ref())
+    }
+
+    /// Käynnistää haun taustasäikeessä.
+    fn start_run(&mut self, cx: &mut Context<Self>) {
+        if self.running {
+            return;
+        }
+
+        self.error = None;
+        self.notice = None;
+
+        let form = RunForm {
+            api_key: self.opts.api_key.clone().unwrap_or_default(),
+            property_id: self.property_id.read(cx).value().to_string(),
+        };
+
+        let prepared = match prepare_run(
+            &form,
+            &mut self.municipalities,
+            self.municipality_input.read(cx).value().as_ref(),
+        ) {
+            Ok(prepared) => prepared,
+            Err(error) => {
+                self.error = Some(error);
+                cx.notify();
+                return;
+            }
+        };
+
+        let options = RunOptions {
+            property_id: prepared.property_id,
+            api_key: prepared.api_key,
+            municipality: prepared.municipality,
+        };
+
+        self.logs.clear();
+        self.logs.push("Aloitetaan haku...".to_string());
+        self.log_scroll.scroll_to_bottom();
+        self.result = None;
+        self.exported.clear();
+        self.running = true;
+        self.tab = Tab::Stands;
+
+        let (log_tx, log_rx) = mpsc::channel();
+        let (done_tx, done_rx) = mpsc::channel();
+        self.log_rx = Some(log_rx);
+        self.done_rx = Some(done_rx);
+
+        std::thread::spawn(move || {
+            let result = run_worker(options, log_tx);
+            let _ = done_tx.send(result);
+        });
+
+        cx.notify();
+    }
+
+    /// Kirjoittaa Excel- ja KML-tiedostot valittuun kansioon.
+    fn start_export(&mut self, cx: &mut Context<Self>) {
+        if self.exporting {
+            return;
+        }
+        let Some(valuation) = self.result.as_ref() else {
+            return;
+        };
+
+        let dir_text = self.output_dir.read(cx).value().to_string();
+        if dir_text.is_empty() {
+            self.error = Some("Anna tulostekansio.".to_string());
+            cx.notify();
+            return;
+        }
+        let dir = util::expand_path(&dir_text);
+
+        let valuation = valuation.clone();
+        let property_id = valuation.property_id.clone();
+        let (tx, rx) = mpsc::channel();
+        self.export_rx = Some(rx);
+        self.exporting = true;
+        self.exported.clear();
+        self.error = None;
+        self.notice = None;
+
+        std::thread::spawn(move || {
+            let result = (|| -> color_eyre::Result<Vec<PathBuf>> {
+                std::fs::create_dir_all(&dir)?;
+                let excel_path = dir.join(util::generate_filename(&property_id, ".xlsx"));
+                let kml_path = dir.join(util::generate_filename(&property_id, ".kml"));
+                pipeline::write_excel(&valuation, &excel_path)?;
+                pipeline::write_kml(&valuation, &kml_path)?;
+                Ok(vec![kml_path, excel_path])
+            })();
+
+            let message = match result {
+                Ok(paths) => ExportMessage::Done(paths),
+                Err(error) => ExportMessage::Error(format!("{error:#}")),
+            };
+            let _ = tx.send(message);
+        });
+
+        cx.notify();
+    }
+
+    /// Lukee taustasäikeiden viestit. Palauttaa `true`, jos tila muuttui.
+    fn poll(&mut self) -> bool {
+        let mut changed = false;
+
+        if let Some(rx) = self.log_rx.take() {
+            for line in rx.try_iter() {
+                self.logs.push(line);
+                changed = true;
+            }
+            if changed {
+                self.log_scroll.scroll_to_bottom();
+            }
+            self.log_rx = Some(rx);
+        }
+
+        if let Some(rx) = self.done_rx.take() {
+            match rx.try_recv() {
+                Ok(Ok(valuation)) => {
+                    self.result = Some(valuation);
+                    self.running = false;
+                    self.log_rx = None;
+                    self.tab = Tab::Stands;
+                    self.notice = Some("Arvio valmis.".to_string());
+                    changed = true;
+                }
+                Ok(Err(error)) => {
+                    self.error = Some(error);
+                    self.running = false;
+                    self.log_rx = None;
+                    changed = true;
+                }
+                Err(mpsc::TryRecvError::Empty) => {
+                    self.done_rx = Some(rx);
+                }
+                Err(mpsc::TryRecvError::Disconnected) => {
+                    self.running = false;
+                    self.log_rx = None;
+                    self.error = Some("Taustatyö keskeytyi odottamatta.".to_string());
+                    changed = true;
+                }
+            }
+        }
+
+        if let Some(rx) = self.export_rx.take() {
+            match rx.try_recv() {
+                Ok(ExportMessage::Done(paths)) => {
+                    self.exported = paths;
+                    self.exporting = false;
+                    self.notice = Some("Tiedostot tallennettu.".to_string());
+                    changed = true;
+                }
+                Ok(ExportMessage::Error(error)) => {
+                    self.exporting = false;
+                    self.error = Some(error);
+                    changed = true;
+                }
+                Err(mpsc::TryRecvError::Empty) => {
+                    self.export_rx = Some(rx);
+                }
+                Err(mpsc::TryRecvError::Disconnected) => {
+                    self.exporting = false;
+                    self.error = Some("Tiedostojen tallennus keskeytyi.".to_string());
+                    changed = true;
+                }
+            }
+        }
+
+        changed
+    }
+
+    fn header(&mut self, cx: &mut Context<Self>) -> AnyElement {
+        let has_key = !self.opts.api_key.as_ref().is_some_and(|s| s.is_empty());
+
+        let title = if self.settings_open {
+            div()
+                .flex()
+                .items_center()
+                .gap_2()
+                .child(icon_button(
+                    "back-to-main",
+                    IconName::ArrowLeft,
+                    cx.listener(|this, _, _, cx| {
+                        this.settings_open = false;
+                        this.notice = None;
+                        this.error = None;
+                        settings::save_options(&this.opts);
+                        cx.notify();
+                    }),
+                ))
+                .child(
+                    div()
+                        .text_size(px(20.))
+                        .font_weight(FontWeight::BOLD)
+                        .text_color(text())
+                        .child("Asetukset"),
+                )
+        } else {
+            div()
+                .flex()
+                .items_center()
+                .gap_3()
+                .child(
+                    div()
+                        .text_size(px(20.))
+                        .font_weight(FontWeight::BOLD)
+                        .text_color(text())
+                        .child("Metsävaluaatio"),
+                )
+                .text_color(muted())
+                .child(VERSION)
+        };
+
+        div()
+            .flex()
+            .items_center()
+            .justify_between()
+            .h(px(58.))
+            .px_5()
+            .bg(panel())
+            .border_b_1()
+            .border_color(border())
+            .child(title)
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_2()
+                    .text_size(px(12.))
+                    .text_color(if has_key { green() } else { amber() })
+                    .child(if has_key {
+                        "● API-avain asetettu"
+                    } else {
+                        "● API-avain puuttuu"
+                    })
+                    .when(!self.settings_open, |right| {
+                        right.child(icon_button(
+                            "open-settings",
+                            IconName::Settings,
+                            cx.listener(|this, _, _, cx| {
+                                this.settings_open = true;
+                                cx.notify();
+                            }),
+                        ))
+                    }),
+            )
+            .into_any_element()
+    }
+
+    fn sidebar(&mut self, cx: &mut Context<Self>) -> AnyElement {
+        let form = self.form(cx);
+
+        div()
+            .flex()
+            .flex_col()
+            .h_full()
+            .w(px(360.))
+            .flex_shrink_0()
+            .bg(panel())
+            .border_r_1()
+            .border_color(border())
+            .child(
+                div()
+                    .id("sidebar-scroll")
+                    .flex()
+                    .flex_col()
+                    .flex_1()
+                    .min_h(px(0.))
+                    .overflow_y_scroll()
+                    .p_4()
+                    .child(form),
+            )
+            .into_any_element()
+    }
+
+    fn form(&mut self, cx: &mut Context<Self>) -> AnyElement {
+        let code = util::pad_municipality_code(self.current_code(cx));
+        let known = code
+            .as_ref()
+            .and_then(|code| self.municipalities.get(code))
+            .cloned();
+
+        let mut form = div().flex().flex_col().gap_3().w_full();
+
+        form = form
+            .child(section_title("Haku"))
+            .child(field_label("Kiinteistötunnus"))
+            .child(Input::new(&self.property_id).bg(input_bg()));
+
+        form = form.child(match known {
+            Some(name) => div()
+                .flex()
+                .flex_col()
+                .gap_1()
+                .child(field_label("Kunta"))
+                .child(
+                    div()
+                        .text_size(px(13.))
+                        .text_color(text())
+                        .child(format!("{name} ({})", code.unwrap_or_default())),
+                )
+                .into_any_element(),
+            None => match code {
+                Some(code) => div()
+                    .flex()
+                    .flex_col()
+                    .gap_1()
+                    .child(field_label(format!("Kunta (koodi {code})")))
+                    .child(Input::new(&self.municipality_input).bg(input_bg()))
+                    .child(muted_text(
+                        "Nimi tallennetaan, jotta sitä ei kysytä uudelleen.",
+                    ))
+                    .into_any_element(),
+                None => muted_text("Syötä ensin kiinteistötunnus."),
+            },
+        });
+
+        // Sovelluksen laajuiset asetukset (API-avain, GeoPackage) ovat omalla
+        // asetussivullaan, jonne pääsee yläpalkin rataskuvakkeesta.
+        if self.opts.api_key.as_ref().is_some_and(|s| s.is_empty()) {
+            form = form.child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap_2()
+                    .p_3()
+                    .bg(input_bg())
+                    .border_1()
+                    .border_color(amber())
+                    .rounded_md()
+                    .child(
+                        div()
+                            .text_size(px(13.))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(amber())
+                            .child("MML API-avain puuttuu"),
+                    )
+                    .child(muted_text(
+                        "Lisää avain asetuksista ennen kuin haet arvion.",
+                    ))
+                    .child(secondary_button(
+                        "sidebar-open-settings",
+                        "Avaa asetukset",
+                        true,
+                        cx.listener(|this, _, _, cx| {
+                            this.settings_open = true;
+                            cx.notify();
+                        }),
+                        text(),
+                    )),
+            );
+        }
+
+        let button_text = if self.running {
+            "Haetaan..."
+        } else {
+            "Hae arvio"
+        };
+        form = form.child(primary_button(
+            "run",
+            button_text,
+            !self.running,
+            cx.listener(|this, _, _, cx| this.start_run(cx)),
+        ));
+
+        if self.running {
+            form = form.child(muted_text("Haetaan tietoja verkosta..."));
+        }
+
+        if let Some(notice) = &self.notice {
+            form = form.child(
+                div()
+                    .text_size(px(13.))
+                    .text_color(green())
+                    .child(notice.clone()),
+            );
+        }
+
+        form = form
+            .child(div().h(px(1.)).w_full().bg(border()))
+            .child(field_label("Tulostekansio"))
+            .child(Input::new(&self.output_dir).bg(input_bg()))
+            .child(muted_text(
+                "Excel- ja KML-tiedostot kirjoitetaan tähän kansioon.",
+            ))
+            .child(secondary_button(
+                "export",
+                "Tallenna Excel + KML",
+                self.result.is_some() && !self.exporting && !self.running,
+                cx.listener(|this, _, _, cx| this.start_export(cx)),
+                text(),
+            ));
+
+        if self.exporting {
+            form = form.child(muted_text("Kirjoitetaan tiedostoja..."));
+        }
+
+        if !self.exported.is_empty() {
+            let mut exported = div().flex().flex_col().gap_1();
+            for path in &self.exported {
+                exported = exported.child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap_2()
+                        .child(div().text_color(green()).child("✓"))
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w(px(0.))
+                                .text_size(px(11.))
+                                .font_family("monospace")
+                                .text_color(text())
+                                .child(path.display().to_string()),
+                        ),
+                );
+            }
+            form = form.child(exported);
+        }
+
+        form = form.child(
+            div()
+                .flex()
+                .items_center()
+                .gap_2()
+                .child(small_button("open-mymaps", "Google My Maps", |_, _, _| {
+                    metsaval_core::maps::open_browser("https://www.google.com/mymaps");
+                }))
+                .child(small_button(
+                    "open-output",
+                    "Avaa tulostekansio",
+                    cx.listener(|this, _, _, cx| {
+                        let dir = this.output_dir.read(cx).value().to_string();
+                        if !dir.is_empty() {
+                            metsaval_core::maps::open_browser(
+                                &util::expand_path(&dir).display().to_string(),
+                            );
+                        }
+                    }),
+                )),
+        );
+
+        form.into_any_element()
+    }
+
+    fn welcome(&self) -> AnyElement {
+        div()
+            .flex()
+            .flex_col()
+            .gap_2()
+            .p_5()
+            .bg(panel())
+            .border_1()
+            .border_color(border())
+            .rounded_lg()
+            .child(
+                div()
+                    .text_size(px(22.))
+                    .font_weight(FontWeight::BOLD)
+                    .text_color(text())
+                    .child("Metsäomaisuuden arvio"),
+            )
+            .child(muted_text(
+                "Syötä kiinteistötunnus ja hae arvio. Ohjelma hakee kiinteistön rajat, \
+                 metsävarakuviot ja puustotiedot sekä määrittää laskennallisen arvon.",
+            ))
+            .child(muted_text(
+                "Tulokset voi tallentaa Excel-yhteenvetona ja Google Maps -tasona (KML).",
+            ))
+            .into_any_element()
+    }
+
+    fn set_all_opts(&mut self, new_opts: GlobalOptions) {
+        self.opts = new_opts;
+        settings::save_options(&self.opts);
+    }
+
+    /// Sovelluksen laajuiset asetukset. Uudet asetukset voi lisätä omiksi
+    /// korteikseen tänne.
+    fn settings_page(&mut self, cx: &mut Context<Self>) -> AnyElement {
+        let mut page = div()
+            .flex()
+            .flex_col()
+            .gap_4()
+            .w_full()
+            .max_w(px(760.))
+            .mx_auto();
+
+        if let Some(error) = &self.error {
+            page = page.child(
+                div()
+                    .p_3()
+                    .bg(rgb(0x3a1818))
+                    .border_1()
+                    .border_color(rgb(0x963737))
+                    .rounded_md()
+                    .text_size(px(13.))
+                    .text_color(red())
+                    .child(error.clone()),
+            );
+        }
+
+        if let Some(notice) = &self.notice {
+            page = page.child(
+                div()
+                    .p_3()
+                    .bg(input_bg())
+                    .border_1()
+                    .border_color(border())
+                    .rounded_md()
+                    .text_size(px(13.))
+                    .text_color(green())
+                    .child(notice.clone()),
+            );
+        }
+
+        let api_key_card = settings_card(
+            "MML API-avain",
+            format!(
+                "Tallenna henkilökohtainen MML API-avain (vaaditaan jotta ohjelmaa voi käyttää)."
+            ),
+            div().flex().flex_col().gap_2().child(
+                Input::new(&self.api_key_input)
+                    .content_type(InputContentType::Password)
+                    .mask_toggle()
+                    .bg(input_bg()),
+            ),
+        );
+
+        let gpkg_age_card = settings_card(
+            "GeoPackagen säilytysaika",
+            "Aika päivissä kunnes GeoPackaget poistetaan automaattisesti (vakio: 14)",
+            div()
+                .flex()
+                .flex_col()
+                .gap_2()
+                .child(Input::new(&self.gpkg_age_input).bg(input_bg())),
+        );
+
+        let save_settings_card = div().flex().flex_col().rounded_lg().child(secondary_button(
+            "save-settings",
+            "Tallenna Asetukset",
+            true,
+            cx.listener(|this, _, _, cx| {
+                let age = this.gpkg_age_input.read(cx).value().to_string();
+
+                let key = this.api_key_input.read(cx).value().to_string();
+                match age.parse::<i64>() {
+                    Ok(age) => {
+                        this.set_all_opts(GlobalOptions {
+                            api_key: Some(key),
+                            gpkg_age_days: age,
+                        });
+                        this.notice = Some(format!("Asetukset tallennettu!"));
+                        this.error = None
+                    }
+                    Err(error) => {
+                        this.notice = None;
+                        this.error = Some(format!(
+                            "Asetusten tallennus epäonnistui (GeoPackagen säilytysaika): {error:#}"
+                        ));
+                    }
+                }
+
+                cx.notify();
+            }),
+            green(),
+        ));
+
+        let empty_gpkg_cache_card = settings_card(
+            "Tyhjennä GeoPackaget",
+            format!(
+                "Poistaa kaikki ladatut Geopackaget (Välimuistin koko: {})",
+                util::get_readable_gpkg_cache_size()
+            ),
+            div().flex().flex_col().gap_2().child(secondary_button(
+                "settings-empty-cache",
+                "Poista ladatut GeoPackaget",
+                true,
+                cx.listener(|this, _, _, cx| {
+                    match util::clear_gpkg_cache() {
+                        Ok(_) => {
+                            this.notice = Some("GeoPackage välimuisti tyhjennetty!".to_string());
+                            this.error = None
+                        }
+                        Err(error) => {
+                            this.error = Some(format!("Tyhjentäminen epäonnistui: {error:#}"));
+                        }
+                    }
+
+                    cx.notify();
+                }),
+                red(),
+            )),
+        );
+
+        let empty_municipalities_card = settings_card(
+            "Tyhjennä kuntamuisti",
+            "Poistaa kaikki tallennetut kunnat",
+            div().flex().flex_col().gap_2().child(secondary_button(
+                "settings-empty-municipalities",
+                "Poista tallennetut kunnat",
+                true,
+                cx.listener(|this, _, _, cx| {
+                    match settings::clear_saved_municipalities() {
+                        Ok(_) => {
+                            this.municipalities = HashMap::new();
+                            this.notice = Some("Kuntamuisti tyhjennetty!".to_string());
+                            this.error = None
+                        }
+                        Err(error) => {
+                            this.error = Some(format!("Tyhjentäminen epäonnistui: {error:#}"));
+                        }
+                    }
+
+                    cx.notify();
+                }),
+                red(),
+            )),
+        );
+
+        div()
+            .id("settings-scroll")
+            .flex()
+            .flex_col()
+            .flex_1()
+            .min_h(px(0.))
+            .overflow_y_scroll()
+            .bg(bg())
+            .p_5()
+            .child(
+                page.child(api_key_card)
+                    .child(gpkg_age_card)
+                    .child(save_settings_card)
+                    .child(empty_gpkg_cache_card)
+                    .child(empty_municipalities_card),
+            )
+            .into_any_element()
+    }
+
+    fn content(&mut self, cx: &mut Context<Self>) -> AnyElement {
+        let mut root = div()
+            .flex()
+            .flex_col()
+            .flex_1()
+            .min_w(px(0.))
+            .min_h(px(0.))
+            .gap_3()
+            .p_5()
+            .bg(bg());
+
+        let mut error_banner = None;
+        if let Some(error) = &self.error {
+            error_banner = Some(
+                div()
+                    .p_3()
+                    .bg(rgb(0x3a1818))
+                    .border_1()
+                    .border_color(rgb(0x963737))
+                    .rounded_md()
+                    .text_size(px(13.))
+                    .text_color(red())
+                    .child(error.clone())
+                    .into_any_element(),
+            );
+        }
+
+        if let Some(error) = error_banner {
+            root = root.child(error);
+        }
+
+        let Some(valuation) = self.result.as_ref() else {
+            return root
+                .child(self.welcome())
+                .child(section_title("Tapahtumat"))
+                .child(self.log_view())
+                .into_any_element();
+        };
+
+        root = root
+            .child(self.result_header(valuation))
+            .child(self.stats(valuation))
+            .child(self.tabs_row(cx));
+
+        root = root.child(match self.tab {
+            Tab::Stands => self.stands_table(cx),
+            Tab::Species => self.species_table(cx),
+            Tab::Log => self.log_view(),
+        });
+
+        root.into_any_element()
+    }
+
+    fn result_header(&self, valuation: &Valuation) -> AnyElement {
+        div()
+            .flex()
+            .items_center()
+            .justify_between()
+            .gap_3()
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_3()
+                    .child(
+                        div()
+                            .text_size(px(22.))
+                            .font_weight(FontWeight::BOLD)
+                            .text_color(text())
+                            .child(valuation.property_id.clone()),
+                    )
+                    .child(
+                        div()
+                            .text_size(px(13.))
+                            .text_color(muted())
+                            .child(valuation.municipality.clone().unwrap_or_default()),
+                    ),
+            )
+            .child(
+                div()
+                    .flex_1()
+                    .min_w(px(0.))
+                    .flex()
+                    .justify_end()
+                    .text_size(px(11.))
+                    .text_color(muted())
+                    .child(format!(
+                        "{} palstaa · {}",
+                        valuation.parcel_count, valuation.stand_layer,
+                    )),
+            )
+            .into_any_element()
+    }
+
+    fn stats(&self, valuation: &Valuation) -> AnyElement {
+        let net_color = if valuation.total_value() >= 0.0 {
+            green()
+        } else {
+            red()
+        };
+        let neutral = text();
+
+        div()
+            .flex()
+            .flex_wrap()
+            .gap_2()
+            .child(stat_card(
+                "Laskennallinen arvo",
+                util::fmt_eur(valuation.total_value()),
+                net_color,
+            ))
+            .child(stat_card(
+                "Kiinteistön ala",
+                format!("{} ha", util::fmt_fi(valuation.property_area_ha, 2)),
+                neutral,
+            ))
+            .child(stat_card(
+                "Kuvioiden ala",
+                format!("{} ha", util::fmt_fi(valuation.totals.area_ha, 2)),
+                neutral,
+            ))
+            .child(stat_card(
+                "Puusto",
+                format!("{} m³", util::fmt_fi(valuation.totals.volume_m3, 0)),
+                neutral,
+            ))
+            .child(stat_card(
+                "Tulot",
+                util::fmt_eur(valuation.totals.income_eur),
+                neutral,
+            ))
+            .child(stat_card(
+                "Muuttuvat kulut",
+                util::fmt_eur(valuation.totals.costs_eur),
+                neutral,
+            ))
+            .child(stat_card(
+                "Kiinteät kulut",
+                util::fmt_eur(valuation.fixed_costs),
+                neutral,
+            ))
+            .child(stat_card(
+                "Kuvioita",
+                valuation.totals.stand_count.to_string(),
+                neutral,
+            ))
+            .into_any_element()
+    }
+
+    fn tabs_row(&self, cx: &mut Context<Self>) -> AnyElement {
+        div()
+            .flex()
+            .items_center()
+            .gap_1()
+            .child(tab_button(
+                "tab-stands",
+                "Kuviot",
+                self.tab == Tab::Stands,
+                cx.listener(|this, _, _, cx| {
+                    this.tab = Tab::Stands;
+                    cx.notify();
+                }),
+            ))
+            .child(tab_button(
+                "tab-species",
+                "Puulajit",
+                self.tab == Tab::Species,
+                cx.listener(|this, _, _, cx| {
+                    this.tab = Tab::Species;
+                    cx.notify();
+                }),
+            ))
+            .child(tab_button(
+                "tab-log",
+                "Loki",
+                self.tab == Tab::Log,
+                cx.listener(|this, _, _, cx| {
+                    this.tab = Tab::Log;
+                    cx.notify();
+                }),
+            ))
+            .child(div().flex_1())
+            .child(small_button(
+                "open-mymaps-result",
+                "Avaa Google My Maps",
+                |_, _, _| {
+                    metsaval_core::maps::open_browser("https://www.google.com/mymaps");
+                },
+            ))
+            .into_any_element()
+    }
+
+    fn log_view(&self) -> AnyElement {
+        div()
+            .id("log-scroll")
+            .flex()
+            .flex_col()
+            .gap_1()
+            .flex_1()
+            .min_h(px(0.))
+            .p_3()
+            .bg(panel())
+            .border_1()
+            .border_color(border())
+            .rounded_md()
+            .overflow_y_scroll()
+            .track_scroll(&self.log_scroll)
+            .when(self.logs.is_empty(), |view| {
+                view.child(muted_text("Ei tapahtumia."))
+            })
+            .children(
+                self.logs
+                    .iter()
+                    .map(|line| {
+                        div()
+                            .text_size(px(12.))
+                            .font_family("monospace")
+                            .text_color(text())
+                            .child(line.clone())
+                    })
+                    .collect::<Vec<_>>(),
+            )
+            .into_any_element()
+    }
+
+    fn stands_table(&self, cx: &mut Context<Self>) -> AnyElement {
+        let count = self
+            .result
+            .as_ref()
+            .map(|valuation| valuation.stand_values.len())
+            .unwrap_or(0);
+
+        if count == 0 {
+            return muted_text("Ei kuvioita.");
+        }
+
+        let rows = cx.processor(move |this, range: Range<usize>, _, _| {
+            let Some(valuation) = this.result.as_ref() else {
+                return Vec::new();
+            };
+            range
+                .filter_map(|index| {
+                    valuation
+                        .stand_values
+                        .get(index)
+                        .map(|value| tables::stand_row(index, value))
+                })
+                .collect::<Vec<_>>()
+        });
+
+        tables::table("stands", &tables::STAND_COLUMNS, count, rows)
+    }
+
+    fn species_table(&self, cx: &mut Context<Self>) -> AnyElement {
+        let count = self
+            .result
+            .as_ref()
+            .map(|valuation| valuation.species_summary.len())
+            .unwrap_or(0);
+
+        if count == 0 {
+            return muted_text("Ei puulajitietoja.");
+        }
+
+        let rows = cx.processor(move |this, range: Range<usize>, _, _| {
+            let Some(valuation) = this.result.as_ref() else {
+                return Vec::new();
+            };
+            range
+                .filter_map(|index| {
+                    valuation
+                        .species_summary
+                        .get(index)
+                        .map(|value| tables::species_row(index, value))
+                })
+                .collect::<Vec<_>>()
+        });
+
+        tables::table("species", &tables::SPECIES_COLUMNS, count, rows)
+    }
+}
+
+impl Render for MetsavalApp {
+    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let header = self.header(cx);
+
+        let body = if self.settings_open {
+            self.settings_page(cx)
+        } else {
+            let sidebar = self.sidebar(cx);
+            let content = self.content(cx);
+
+            div()
+                .flex()
+                .flex_1()
+                .min_h(px(0.))
+                .child(sidebar)
+                .child(content)
+                .into_any_element()
+        };
+
+        div()
+            .flex()
+            .flex_col()
+            .size_full()
+            .bg(bg())
+            .text_size(px(13.))
+            .text_color(text())
+            .child(header)
+            .child(body)
+    }
+}
