@@ -19,14 +19,14 @@ use crate::{util, util::log};
 
 /// Käyttäjän valinnat yhdelle arvioinnille.
 #[derive(Debug, Clone)]
-pub struct Options {
+pub struct RunOptions {
     pub property_id: String,
     pub api_key: String,
     /// Kunnan nimi. Tarvitaan vain, jos GeoPackage ladataan verkosta.
     pub municipality: Option<String>,
 }
 
-/// Kaikki arvioinnin tulokset. Kevyt kopioida ja siirtää säikeiden välillä.
+/// Kaikki arvioinnin tulokset
 #[derive(Clone)]
 pub struct Valuation {
     pub property_id: String,
@@ -53,7 +53,7 @@ impl Valuation {
 
 /// Hakee kiinteistön tiedot, metsävarakuviot ja puustotiedot sekä laskee
 /// arvion. Eteneminen lähetetään `log`-kanavaan.
-pub async fn run(options: Options, log_tx: Sender<String>) -> Result<Valuation> {
+pub async fn run(options: RunOptions, log_tx: Sender<String>) -> Result<Valuation> {
     let property_id = util::pad_property_id(&options.property_id)?;
     let municipality = options
         .municipality

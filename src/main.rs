@@ -32,7 +32,7 @@ use std::time::Duration;
 use metsaval_core::consts::Cutting;
 use metsaval_core::model::{SpeciesSummary, StandValue};
 
-use pipeline::{Options, Valuation};
+use pipeline::{RunOptions, Valuation};
 use ui::{
     amber, bg, border, green, icon_button, input_bg, muted, panel, primary_button, red,
     secondary_button, small_button, stat_card, tab_button, text,
@@ -245,7 +245,7 @@ impl MetsavalApp {
             }
         };
 
-        let options = Options {
+        let options = RunOptions {
             property_id: prepared.property_id,
             api_key: prepared.api_key,
             municipality: prepared.municipality,
@@ -1171,7 +1171,7 @@ impl Render for MetsavalApp {
 }
 
 /// Taustasäikeen työ: luo Tokio-runtime ja ajaa koko hakukanavan.
-fn run_worker(options: Options, log_tx: Sender<String>) -> Result<Box<Valuation>, String> {
+fn run_worker(options: RunOptions, log_tx: Sender<String>) -> Result<Box<Valuation>, String> {
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()

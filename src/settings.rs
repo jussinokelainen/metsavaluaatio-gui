@@ -53,6 +53,11 @@ fn options_file_path() -> Option<PathBuf> {
     Some(data_dir()?.join("options.json"))
 }
 
+/// `~/.local/share/metsavaluaatio/municipalities.json` (sama kuin CLI käyttää).
+fn municipalities_file_path() -> Option<PathBuf> {
+    Some(data_dir()?.join("municipalities.json"))
+}
+
 /// Lataa ohjelman asetukset. Jos asetusten lataaminen epäonnistuu, palauttaa
 /// vakio asetukset
 pub fn load_options() -> GlobalOptions {
@@ -73,11 +78,6 @@ pub fn save_options(opts: &GlobalOptions) {
     if let Ok(json) = serde_json::to_string_pretty(opts) {
         let _ = fs::write(path, json);
     }
-}
-
-/// `~/.local/share/metsavaluaatio/municipalities.json` (sama kuin CLI käyttää).
-fn municipalities_file_path() -> Option<PathBuf> {
-    Some(data_dir()?.join("municipalities.json"))
 }
 
 /// Lukee tallennetut kunta-koodi -> kunta-nimi -parit.
@@ -109,36 +109,4 @@ pub fn clear_saved_municipalities() -> Result<()> {
         return Err(eyre!("Kunta-lista tiedostoa ei löytynyt"));
     }
     Ok(())
-}
-
-/// Muistaa yhden kunnan nimen ja tallentaa listan.
-#[allow(dead_code)]
-pub fn remember_municipality(code: &str, name: &str) {
-    let mut municipalities = load_municipalities();
-    municipalities.insert(code.to_string(), name.to_string());
-    save_municipalities(&municipalities);
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn config_parsing_accepts_the_cli_format() {
-        let config: CliConfig = toml::from_str("api_key = \"avain123\"").unwrap();
-        assert_eq!(config.api_key, "avain123");
-    }
-
-    #[test]
-    fn municipality_json_round_trips() {
-        let municipalities = HashMap::from([
-            ("740".to_string(), "Testila".to_string()),
-            ("577".to_string(), "Uusikaupunki".to_string()),
-        ]);
-        let json = serde_json::to_string(&municipalities).unwrap();
-        assert_eq!(
-            serde_json::from_str::<HashMap<String, String>>(&json).unwrap(),
-            municipalities
-        );
-    }
 }

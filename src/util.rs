@@ -244,15 +244,6 @@ pub fn fmt_pct(value: Option<f64>) -> String {
     }
 }
 
-/// Kartalla näytettävä puulajin nimi koodista.
-#[allow(dead_code)]
-pub fn species_name(code: Option<i64>) -> &'static str {
-    match code {
-        Some(code) => metsaval_core::consts::Species::from_code(code).name(),
-        None => "–",
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
