@@ -3,28 +3,14 @@ use std::fs;
 use std::path::PathBuf;
 
 use color_eyre::{Result, eyre::eyre};
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
+
+use crate::app::GlobalOptions;
 
 /// CLI:n config.toml-rakenne.
 #[derive(Deserialize)]
 struct CliConfig {
     api_key: String,
-}
-
-#[derive(Deserialize, Serialize)]
-pub struct GlobalOptions {
-    pub gpkg_age_days: i64,
-    pub api_key: Option<String>,
-}
-
-impl Default for GlobalOptions {
-    fn default() -> Self {
-        Self {
-            // 2 viikkoa
-            gpkg_age_days: 14,
-            api_key: None,
-        }
-    }
 }
 
 /// `~/.config/metsavaluaatio/config.toml` (sama kuin CLI käyttää).

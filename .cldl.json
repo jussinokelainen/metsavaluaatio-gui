@@ -27,10 +27,10 @@
     "line": 1
   },
   {
-    "title": "opts input",
-    "content": "siirrä kaikki options input jutut omaan structiin niiku globaloptions, ei vielä kovin tärkeä mut sit ku niitä on useempi nii ois parempi",
-    "time": 1795738119,
-    "priority": 3,
+    "title": "update checker",
+    "content": "lisää joku funktio joka tarkistaa nykyisen version ja uusimman github releasen, ja jos githubis on uudempi, ilmottaa siitä tai jotain",
+    "time": 1795891729,
+    "priority": 9,
     "tag": "NONE",
     "file": "NO_FILE",
     "line": 1

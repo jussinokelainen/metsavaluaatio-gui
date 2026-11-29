@@ -5,6 +5,7 @@ use gpui_kit::{
     AnyElement, App, AppContext, Context, Entity, FontWeight, IntoElement, Render, ScrollHandle,
     Window, div, prelude::*, px, rgb,
 };
+use serde::{Deserialize, Serialize};
 
 use std::collections::HashMap;
 use std::ops::Range;
@@ -14,7 +15,7 @@ use std::time::Duration;
 
 use crate::form::{RunForm, prepare_run};
 use crate::pipeline::{self, RunOptions, Valuation, run_worker};
-use crate::settings::{self, GlobalOptions};
+use crate::settings;
 use crate::ui::{
     amber, bg, border, field_label, green, icon_button, input_bg, muted, muted_text, panel,
     primary_button, red, secondary_button, section_title, settings_card, small_button, stat_card,
@@ -35,13 +36,50 @@ pub enum ExportMessage {
     Error(String),
 }
 
+#[derive(Deserialize, Serialize)]
+pub struct GlobalOptions {
+    pub api_key: Option<String>,
+    pub gpkg_age_days: i64,
+}
+
+impl Default for GlobalOptions {
+    fn default() -> Self {
+        Self {
+            api_key: None,
+            // 2 viikkoa
+            gpkg_age_days: 14,
+        }
+    }
+}
+
+pub struct GlobalOptionsInput {
+    pub api_key: Entity<InputState>,
+    pub gpkg_age_days: Entity<InputState>,
+}
+
+impl GlobalOptionsInput {
+    fn new(window: &mut Window, cx: &mut Context<MetsavalApp>, opts: &GlobalOptions) -> Self {
+        let api_key_input = cx.new(|cx| {
+            InputState::new(window, cx)
+                .default_value(opts.api_key.clone().unwrap_or_default())
+                .masked(true)
+        });
+
+        let gpkg_age_input =
+            cx.new(|cx| InputState::new(window, cx).default_value(opts.gpkg_age_days.to_string()));
+        Self {
+            api_key: api_key_input,
+            gpkg_age_days: gpkg_age_input,
+        }
+    }
+}
+
 pub struct MetsavalApp {
     // Asetukset
-    pub api_key_input: Entity<InputState>,
-    pub gpkg_age_input: Entity<InputState>,
     pub settings_open: bool,
     pub municipalities: HashMap<String, String>,
     pub opts: GlobalOptions,
+    pub opts_input: GlobalOptionsInput,
 
     // Hakukanavan kentät
     pub property_id: Entity<InputState>,
@@ -77,23 +115,15 @@ impl MetsavalApp {
             .map(|path| path.display().to_string())
             .unwrap_or_default();
 
-        let api_key_input = cx.new(|cx| {
-            InputState::new(window, cx)
-                .default_value(&opts.api_key.clone().unwrap_or_default())
-                .masked(true)
-        });
-
-        let gpkg_age_input =
-            cx.new(|cx| InputState::new(window, cx).default_value(opts.gpkg_age_days.to_string()));
+        let opts_input = GlobalOptionsInput::new(window, cx, &opts);
 
         let output_dir = cx.new(|cx| InputState::new(window, cx).default_value(&output_dir_text));
 
         let app = Self {
-            api_key_input,
             settings_open: opts.api_key.clone().unwrap_or_default().trim().is_empty(),
             municipalities: settings::load_municipalities(),
             opts,
-            gpkg_age_input,
+            opts_input,
             property_id: cx.new(|cx| InputState::new(window, cx).placeholder("esim. 123-45-6-789")),
             municipality_input: cx.new(|cx| InputState::new(window, cx).placeholder("Kunnan nimi")),
             output_dir,
@@ -677,7 +707,7 @@ impl MetsavalApp {
                 "Tallenna henkilökohtainen MML API-avain (vaaditaan jotta ohjelmaa voi käyttää)."
             ),
             div().flex().flex_col().gap_2().child(
-                Input::new(&self.api_key_input)
+                Input::new(&self.opts_input.api_key)
                     .content_type(InputContentType::Password)
                     .mask_toggle()
                     .bg(input_bg()),
@@ -691,7 +721,7 @@ impl MetsavalApp {
                 .flex()
                 .flex_col()
                 .gap_2()
-                .child(Input::new(&self.gpkg_age_input).bg(input_bg())),
+                .child(Input::new(&self.opts_input.gpkg_age_days).bg(input_bg())),
         );
 
         let save_settings_card = div().flex().flex_col().rounded_lg().child(secondary_button(
@@ -699,9 +729,9 @@ impl MetsavalApp {
             "Tallenna Asetukset",
             true,
             cx.listener(|this, _, _, cx| {
-                let age = this.gpkg_age_input.read(cx).value().to_string();
+                let age = this.opts_input.gpkg_age_days.read(cx).value().to_string();
 
-                let key = this.api_key_input.read(cx).value().to_string();
+                let key = this.opts_input.api_key.read(cx).value().to_string();
                 match age.parse::<i64>() {
                     Ok(age) => {
                         this.set_all_opts(GlobalOptions {
