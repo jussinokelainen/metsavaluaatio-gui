@@ -15,13 +15,13 @@ use std::time::Duration;
 
 use crate::form::{RunForm, prepare_run};
 use crate::pipeline::{self, RunOptions, Valuation, run_worker};
-use crate::settings;
 use crate::ui::{
     amber, bg, border, field_label, green, icon_button, input_bg, muted, muted_text, panel,
     primary_button, red, secondary_button, section_title, settings_card, small_button, stat_card,
     tab_button, text,
 };
 use crate::{VERSION, tables, util};
+use crate::{settings, update};
 
 /// Yläpalkin tilat.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -119,6 +119,11 @@ impl MetsavalApp {
 
         let output_dir = cx.new(|cx| InputState::new(window, cx).default_value(&output_dir_text));
 
+        let notice = match update::check_update() {
+            Some((old, new)) => Some(format!("Newer app version exists ({} -> {})", old, new)),
+            None => None,
+        };
+
         let app = Self {
             settings_open: opts.api_key.clone().unwrap_or_default().trim().is_empty(),
             municipalities: settings::load_municipalities(),
@@ -131,7 +136,7 @@ impl MetsavalApp {
             exporting: false,
             result: None,
             error: None,
-            notice: None,
+            notice,
             logs: Vec::new(),
             log_scroll: ScrollHandle::new(),
             tab: Tab::Stands,
@@ -149,10 +154,6 @@ impl MetsavalApp {
         // ei pitäis tällä hetkellä olla iso ongelma jos palauttaa virheen,
         // saattaa vaan käyttää yli 2 viikkoa vanhoja geopackageja vähän aikaa
         let _ = util::clean_outdated_cache(app.opts.gpkg_age_days);
-
-        // Tekstikentät ovat omia GPUI-entiteettejään, joten niiden
-        // muutoksista pitää kertoa myös pää-näkymälle. Muuten esimerkiksi
-        // API-avaimen tila ja kunnan nimi eivät päivity kirjoittaessa.
 
         app.start_background_poller(cx);
         app

@@ -10,6 +10,7 @@ mod pipeline;
 mod settings;
 mod tables;
 mod ui;
+mod update;
 mod util;
 
 use gpui_kit::assets::Assets;
