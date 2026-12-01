@@ -119,10 +119,8 @@ impl MetsavalApp {
 
         let output_dir = cx.new(|cx| InputState::new(window, cx).default_value(&output_dir_text));
 
-        let notice = match update::check_update() {
-            Some((old, new)) => Some(format!("Newer app version exists ({} -> {})", old, new)),
-            None => None,
-        };
+        let notice = update::check_update()
+            .map(|(old, new)| format!("Uusi sovellusversio saatavilla ({} -> {})", old, new));
 
         let app = Self {
             settings_open: opts.api_key.clone().unwrap_or_default().trim().is_empty(),
@@ -704,9 +702,8 @@ impl MetsavalApp {
 
         let api_key_card = settings_card(
             "MML API-avain",
-            format!(
-                "Tallenna henkilökohtainen MML API-avain (vaaditaan jotta ohjelmaa voi käyttää)."
-            ),
+            "Tallenna henkilökohtainen MML API-avain (vaaditaan jotta ohjelmaa voi käyttää)."
+                .to_string(),
             div().flex().flex_col().gap_2().child(
                 Input::new(&self.opts_input.api_key)
                     .content_type(InputContentType::Password)
@@ -739,7 +736,7 @@ impl MetsavalApp {
                             api_key: Some(key),
                             gpkg_age_days: age,
                         });
-                        this.notice = Some(format!("Asetukset tallennettu!"));
+                        this.notice = Some("Asetukset tallennettu!".to_string());
                         this.error = None
                     }
                     Err(error) => {

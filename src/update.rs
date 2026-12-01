@@ -36,10 +36,7 @@ fn get_latest_version() -> Option<Version> {
         return None;
     };
     let versions: Result<Version, serde_json::Error> = serde_json::from_str(&text);
-    match versions {
-        Ok(vec) => Some(vec),
-        Err(_) => None,
-    }
+    versions.ok()
 }
 
 /// Gets the github api response for fetching the latest release
