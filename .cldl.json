@@ -10,16 +10,6 @@
     "done": null
   },
   {
-    "title": "testit",
-    "content": "ehkä lisää testejä että enemmän kun 25% coverage, jos on jotain ominaisuuksia jotka voi lisätä testeihin",
-    "time": 1795620302,
-    "priority": 5,
-    "tag": null,
-    "file": null,
-    "line": null,
-    "done": null
-  },
-  {
     "title": "poista config lukeminen",
     "content": "jossain myöhemmässä versiossa vois poistaa api avaimen etsimisen .config tiedostosta, se on vaa väliaikasesti ettei tarvii antaa avainta uudestaan päivityksen takia",
     "time": 1795738029,
@@ -28,5 +18,45 @@
     "file": null,
     "line": null,
     "done": null
+  },
+  {
+    "title": "statet",
+    "content": "lisää state-based renderöinti, eikä vaan boolean jos asetukset auki niin on helpompi lisätä uusia ikkunoita yms",
+    "time": 1797974803,
+    "priority": 10,
+    "tag": null,
+    "file": null,
+    "line": null,
+    "done": false
+  },
+  {
+    "title": "palette",
+    "content": "lisää palette options.json tiedostoon (eli sen structiin) josta sovelluksen värit luetaan. Samalla myös sen värien muokkaus asetuksiin, ehkä erillinen nappi asetuksissa joka avaa värien muokkausikkunan ettei asetussivu täyty niillä",
+    "time": 1797974881,
+    "priority": 10,
+    "tag": null,
+    "file": null,
+    "line": null,
+    "done": false
+  },
+  {
+    "title": "kuvake",
+    "content": "lisää sovellukselle kuvake",
+    "time": 1797974898,
+    "priority": 5,
+    "tag": null,
+    "file": null,
+    "line": null,
+    "done": false
+  },
+  {
+    "title": "versiot",
+    "content": "lisää versioiden tarkistukseen niiden kunnollinen tarkistus eikä vaan että onko ne samat, että ei ilmoita päivityksestä jos on uudempi versio kuin viimeisin release",
+    "time": 1797974956,
+    "priority": 7,
+    "tag": null,
+    "file": null,
+    "line": null,
+    "done": true
   }
 ]
