@@ -4,35 +4,29 @@
     "content": "add the package to the arch aur when it's registration is open agane (if it ever will be)",
     "time": 1794338197,
     "priority": 999,
-    "tag": "NONE",
-    "file": "NO_FILE",
-    "line": 1
+    "tag": null,
+    "file": null,
+    "line": null,
+    "done": null
   },
   {
     "title": "testit",
     "content": "ehkä lisää testejä että enemmän kun 25% coverage, jos on jotain ominaisuuksia jotka voi lisätä testeihin",
     "time": 1795620302,
     "priority": 5,
-    "tag": "NONE",
-    "file": "NO_FILE",
-    "line": 1
+    "tag": null,
+    "file": null,
+    "line": null,
+    "done": null
   },
   {
     "title": "poista config lukeminen",
     "content": "jossain myöhemmässä versiossa vois poistaa api avaimen etsimisen .config tiedostosta, se on vaa väliaikasesti ettei tarvii antaa avainta uudestaan päivityksen takia",
     "time": 1795738029,
     "priority": 1,
-    "tag": "NONE",
-    "file": "NO_FILE",
-    "line": 1
-  },
-  {
-    "title": "update checker",
-    "content": "lisää joku funktio joka tarkistaa nykyisen version ja uusimman github releasen, ja jos githubis on uudempi, ilmottaa siitä tai jotain",
-    "time": 1795891729,
-    "priority": 9,
-    "tag": "NONE",
-    "file": "NO_FILE",
-    "line": 1
+    "tag": null,
+    "file": null,
+    "line": null,
+    "done": null
   }
 ]
