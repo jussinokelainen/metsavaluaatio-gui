@@ -90,6 +90,10 @@ impl GlobalOptionsInput {
             text: cx.new(|cx| InputState::new(window, cx).default_value(&opts.palette.text.0)),
             muted: cx.new(|cx| InputState::new(window, cx).default_value(&opts.palette.muted.0)),
             red: cx.new(|cx| InputState::new(window, cx).default_value(&opts.palette.red.0)),
+            error_bg: cx
+                .new(|cx| InputState::new(window, cx).default_value(&opts.palette.error_bg.0)),
+            error_border: cx
+                .new(|cx| InputState::new(window, cx).default_value(&opts.palette.error_border.0)),
         };
         Self {
             api_key: api_key_input,
@@ -854,6 +858,25 @@ impl MetsavalApp {
             &self.opts.palette,
         );
 
+        let error_bg_card = palette_card(
+            "Virheen tausta",
+            div().flex().flex_col().gap_2().child(
+                Input::new(&self.opts_input.palette.error_bg).bg(self.opts.palette.input_bg.hsla()),
+            ),
+            &self.opts.palette,
+        );
+        let error_border_card = palette_card(
+            "Virheen ulkoreuna",
+            div().flex().flex_col().gap_2().child(
+                Input::new(&self.opts_input.palette.error_border).bg(self
+                    .opts
+                    .palette
+                    .input_bg
+                    .hsla()),
+            ),
+            &self.opts.palette,
+        );
+
         div()
             .id("settings-scroll")
             .flex()
@@ -873,7 +896,9 @@ impl MetsavalApp {
                     .child(muted_card)
                     .child(green_card)
                     .child(red_card)
-                    .child(amber_card),
+                    .child(amber_card)
+                    .child(error_bg_card)
+                    .child(error_border_card),
             )
             .into_any_element()
     }
@@ -893,9 +918,9 @@ impl MetsavalApp {
             page = page.child(
                 div()
                     .p_3()
-                    .bg(rgb(0x3a1818))
+                    .bg(self.opts.palette.error_bg.hsla())
                     .border_1()
-                    .border_color(rgb(0x963737))
+                    .border_color(self.opts.palette.error_border.hsla())
                     .rounded_md()
                     .text_size(px(13.))
                     .text_color(self.opts.palette.red.hsla())
@@ -958,6 +983,10 @@ impl MetsavalApp {
                     green: Color::from_str(&this.opts_input.palette.green.read(cx).value()),
                     red: Color::from_str(&this.opts_input.palette.red.read(cx).value()),
                     muted: Color::from_str(&this.opts_input.palette.muted.read(cx).value()),
+                    error_bg: Color::from_str(&this.opts_input.palette.error_bg.read(cx).value()),
+                    error_border: Color::from_str(
+                        &this.opts_input.palette.error_border.read(cx).value(),
+                    ),
                 };
                 match age.parse::<i64>() {
                     Ok(age) => {

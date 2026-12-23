@@ -56,6 +56,8 @@ pub struct Palette {
     pub red: Color,
     pub amber: Color,
     pub accent: Color,
+    pub error_bg: Color,
+    pub error_border: Color,
 }
 
 impl Default for Palette {
@@ -71,6 +73,8 @@ impl Default for Palette {
             red: Color::from_str("#FF7878"),
             amber: Color::from_str("#F0B450"),
             accent: Color::from_str("#4F7CFF"),
+            error_bg: Color::from_str("#3A1818"),
+            error_border: Color::from_str("#963737"),
         }
     }
 }
@@ -96,6 +100,8 @@ pub struct PaletteInput {
     pub green: Entity<InputState>,
     pub red: Entity<InputState>,
     pub amber: Entity<InputState>,
+    pub error_bg: Entity<InputState>,
+    pub error_border: Entity<InputState>,
 }
 
 pub fn section_title(title: impl Into<SharedString>, palette: &Palette) -> AnyElement {
