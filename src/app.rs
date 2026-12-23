@@ -35,6 +35,12 @@ pub enum ExportMessage {
     Error(String),
 }
 
+#[derive(PartialEq)]
+pub enum Screen {
+    Main,
+    Settings,
+}
+
 #[derive(Deserialize, Serialize)]
 pub struct GlobalOptions {
     pub api_key: Option<String>,
@@ -77,7 +83,7 @@ impl GlobalOptionsInput {
 
 pub struct MetsavalApp {
     // Asetukset
-    pub settings_open: bool,
+    pub screen: Screen,
     pub municipalities: HashMap<String, String>,
     pub opts: GlobalOptions,
     pub opts_input: GlobalOptionsInput,
@@ -126,8 +132,14 @@ impl MetsavalApp {
         let notice = update::check_update()
             .map(|(old, new)| format!("Uusi sovellusversio saatavilla ({} -> {})", old, new));
 
+        let initial_screen = if opts.api_key.clone().unwrap_or_default().trim().is_empty() {
+            Screen::Settings
+        } else {
+            Screen::Main
+        };
+
         let app = Self {
-            settings_open: opts.api_key.clone().unwrap_or_default().trim().is_empty(),
+            screen: initial_screen,
             municipalities: settings::load_municipalities(),
             opts,
             opts_input,
@@ -362,7 +374,7 @@ impl MetsavalApp {
     fn header(&mut self, cx: &mut Context<Self>) -> AnyElement {
         let has_key = !self.opts.api_key.as_ref().is_some_and(|s| s.is_empty());
 
-        let title = if self.settings_open {
+        let title = if self.screen == Screen::Settings {
             div()
                 .flex()
                 .items_center()
@@ -371,7 +383,7 @@ impl MetsavalApp {
                     "back-to-main",
                     IconName::ArrowLeft,
                     cx.listener(|this, _, _, cx| {
-                        this.settings_open = false;
+                        this.screen = Screen::Main;
                         this.notice = None;
                         this.error = None;
                         settings::save_options(&this.opts);
@@ -428,12 +440,12 @@ impl MetsavalApp {
                     } else {
                         "● API-avain puuttuu"
                     })
-                    .when(!self.settings_open, |right| {
+                    .when(self.screen != Screen::Settings, |right| {
                         right.child(icon_button(
                             "open-settings",
                             IconName::Settings,
                             cx.listener(|this, _, _, cx| {
-                                this.settings_open = true;
+                                this.screen = Screen::Settings;
                                 cx.notify();
                             }),
                             &self.opts.palette,
@@ -546,7 +558,7 @@ impl MetsavalApp {
                         "Avaa asetukset",
                         true,
                         cx.listener(|this, _, _, cx| {
-                            this.settings_open = true;
+                            this.screen = Screen::Settings;
                             cx.notify();
                         }),
                         self.opts.palette.text.hsla(),
@@ -1172,7 +1184,7 @@ impl Render for MetsavalApp {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let header = self.header(cx);
 
-        let body = if self.settings_open {
+        let body = if self.screen == Screen::Settings {
             self.settings_page(cx)
         } else {
             let sidebar = self.sidebar(cx);

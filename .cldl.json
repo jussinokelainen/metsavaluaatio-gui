@@ -31,7 +31,7 @@
   },
   {
     "title": "palette",
-    "content": "lisää palette options.json tiedostoon (eli sen structiin) josta sovelluksen värit luetaan. Samalla myös sen värien muokkaus asetuksiin, ehkä erillinen nappi asetuksissa joka avaa värien muokkausikkunan ettei asetussivu täyty niillä",
+    "content": "lisää palette options.json tiedostoon (eli sen\nstructiin) josta sovelluksen värit luetaan.\nSamalla myös sen värien muokkaus asetuksiin, ehkä\nerillinen nappi asetuksissa joka avaa värien\nmuokkausikkunan ettei asetussivu täyty niillä\n\nNew edit:\npalette on optioneissa, vielä puuttuu muokkausikkuna",
     "time": 1797974881,
     "priority": 10,
     "tag": null,
