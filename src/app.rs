@@ -16,9 +16,8 @@ use std::time::Duration;
 use crate::form::{RunForm, prepare_run};
 use crate::pipeline::{self, RunOptions, Valuation, run_worker};
 use crate::ui::{
-    amber, bg, border, field_label, green, icon_button, input_bg, muted, muted_text, panel,
-    primary_button, red, secondary_button, section_title, settings_card, small_button, stat_card,
-    tab_button, text,
+    Palette, field_label, icon_button, muted_text, primary_button, secondary_button, section_title,
+    settings_card, small_button, stat_card, tab_button,
 };
 use crate::{VERSION, tables, util};
 use crate::{settings, update};
@@ -40,6 +39,7 @@ pub enum ExportMessage {
 pub struct GlobalOptions {
     pub api_key: Option<String>,
     pub gpkg_age_days: i64,
+    pub palette: Palette,
 }
 
 impl Default for GlobalOptions {
@@ -48,6 +48,7 @@ impl Default for GlobalOptions {
             api_key: None,
             // 2 viikkoa
             gpkg_age_days: 14,
+            palette: Palette::default(),
         }
     }
 }
@@ -106,6 +107,9 @@ pub struct MetsavalApp {
 impl MetsavalApp {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let mut opts = settings::load_options();
+        gpui_kit::component::Theme::global_mut(cx).colors.caret = opts.palette.text.hsla();
+        gpui_kit::component::Theme::global_mut(cx).colors.foreground = opts.palette.muted.hsla();
+
         if opts.api_key.is_none() {
             opts.api_key = Some(settings::load_cli_api_key().unwrap_or_default());
             settings::save_options(&opts);
@@ -373,12 +377,13 @@ impl MetsavalApp {
                         settings::save_options(&this.opts);
                         cx.notify();
                     }),
+                    &self.opts.palette,
                 ))
                 .child(
                     div()
                         .text_size(px(20.))
                         .font_weight(FontWeight::BOLD)
-                        .text_color(text())
+                        .text_color(self.opts.palette.text.hsla())
                         .child("Asetukset"),
                 )
         } else {
@@ -390,10 +395,10 @@ impl MetsavalApp {
                     div()
                         .text_size(px(20.))
                         .font_weight(FontWeight::BOLD)
-                        .text_color(text())
+                        .text_color(self.opts.palette.text.hsla())
                         .child("Metsävaluaatio"),
                 )
-                .text_color(muted())
+                .text_color(self.opts.palette.muted.hsla())
                 .child(VERSION)
         };
 
@@ -403,9 +408,9 @@ impl MetsavalApp {
             .justify_between()
             .h(px(58.))
             .px_5()
-            .bg(panel())
+            .bg(self.opts.palette.panel.hsla())
             .border_b_1()
-            .border_color(border())
+            .border_color(self.opts.palette.border.hsla())
             .child(title)
             .child(
                 div()
@@ -413,7 +418,11 @@ impl MetsavalApp {
                     .items_center()
                     .gap_2()
                     .text_size(px(12.))
-                    .text_color(if has_key { green() } else { amber() })
+                    .text_color(if has_key {
+                        self.opts.palette.green.hsla()
+                    } else {
+                        self.opts.palette.amber.hsla()
+                    })
                     .child(if has_key {
                         "● API-avain asetettu"
                     } else {
@@ -427,6 +436,7 @@ impl MetsavalApp {
                                 this.settings_open = true;
                                 cx.notify();
                             }),
+                            &self.opts.palette,
                         ))
                     }),
             )
@@ -442,9 +452,9 @@ impl MetsavalApp {
             .h_full()
             .w(px(360.))
             .flex_shrink_0()
-            .bg(panel())
+            .bg(self.opts.palette.panel.hsla())
             .border_r_1()
-            .border_color(border())
+            .border_color(self.opts.palette.border.hsla())
             .child(
                 div()
                     .id("sidebar-scroll")
@@ -469,20 +479,20 @@ impl MetsavalApp {
         let mut form = div().flex().flex_col().gap_3().w_full();
 
         form = form
-            .child(section_title("Haku"))
-            .child(field_label("Kiinteistötunnus"))
-            .child(Input::new(&self.property_id).bg(input_bg()));
+            .child(section_title("Haku", &self.opts.palette))
+            .child(field_label("Kiinteistötunnus", &self.opts.palette))
+            .child(Input::new(&self.property_id).bg(self.opts.palette.input_bg.hsla()));
 
         form = form.child(match known {
             Some(name) => div()
                 .flex()
                 .flex_col()
                 .gap_1()
-                .child(field_label("Kunta"))
+                .child(field_label("Kunta", &self.opts.palette))
                 .child(
                     div()
                         .text_size(px(13.))
-                        .text_color(text())
+                        .text_color(self.opts.palette.text.hsla())
                         .child(format!("{name} ({})", code.unwrap_or_default())),
                 )
                 .into_any_element(),
@@ -491,13 +501,19 @@ impl MetsavalApp {
                     .flex()
                     .flex_col()
                     .gap_1()
-                    .child(field_label(format!("Kunta (koodi {code})")))
-                    .child(Input::new(&self.municipality_input).bg(input_bg()))
+                    .child(field_label(
+                        format!("Kunta (koodi {code})"),
+                        &self.opts.palette,
+                    ))
+                    .child(
+                        Input::new(&self.municipality_input).bg(self.opts.palette.input_bg.hsla()),
+                    )
                     .child(muted_text(
                         "Nimi tallennetaan, jotta sitä ei kysytä uudelleen.",
+                        &self.opts.palette,
                     ))
                     .into_any_element(),
-                None => muted_text("Syötä ensin kiinteistötunnus."),
+                None => muted_text("Syötä ensin kiinteistötunnus.", &self.opts.palette),
             },
         });
 
@@ -510,19 +526,20 @@ impl MetsavalApp {
                     .flex_col()
                     .gap_2()
                     .p_3()
-                    .bg(input_bg())
+                    .bg(self.opts.palette.input_bg.hsla())
                     .border_1()
-                    .border_color(amber())
+                    .border_color(self.opts.palette.amber.hsla())
                     .rounded_md()
                     .child(
                         div()
                             .text_size(px(13.))
                             .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(amber())
+                            .text_color(self.opts.palette.amber.hsla())
                             .child("MML API-avain puuttuu"),
                     )
                     .child(muted_text(
                         "Lisää avain asetuksista ennen kuin haet arvion.",
+                        &self.opts.palette,
                     ))
                     .child(secondary_button(
                         "sidebar-open-settings",
@@ -532,7 +549,8 @@ impl MetsavalApp {
                             this.settings_open = true;
                             cx.notify();
                         }),
-                        text(),
+                        self.opts.palette.text.hsla(),
+                        &self.opts.palette,
                     )),
             );
         }
@@ -547,38 +565,44 @@ impl MetsavalApp {
             button_text,
             !self.running,
             cx.listener(|this, _, _, cx| this.start_run(cx)),
+            &self.opts.palette,
         ));
 
         if self.running {
-            form = form.child(muted_text("Haetaan tietoja verkosta..."));
+            form = form.child(muted_text(
+                "Haetaan tietoja verkosta...",
+                &self.opts.palette,
+            ));
         }
 
         if let Some(notice) = &self.notice {
             form = form.child(
                 div()
                     .text_size(px(13.))
-                    .text_color(green())
+                    .text_color(self.opts.palette.green.hsla())
                     .child(notice.clone()),
             );
         }
 
         form = form
-            .child(div().h(px(1.)).w_full().bg(border()))
-            .child(field_label("Tulostekansio"))
-            .child(Input::new(&self.output_dir).bg(input_bg()))
+            .child(div().h(px(1.)).w_full().bg(self.opts.palette.border.hsla()))
+            .child(field_label("Tulostekansio", &self.opts.palette))
+            .child(Input::new(&self.output_dir).bg(self.opts.palette.input_bg.hsla()))
             .child(muted_text(
                 "Excel- ja KML-tiedostot kirjoitetaan tähän kansioon.",
+                &self.opts.palette,
             ))
             .child(secondary_button(
                 "export",
                 "Tallenna Excel + KML",
                 self.result.is_some() && !self.exporting && !self.running,
                 cx.listener(|this, _, _, cx| this.start_export(cx)),
-                text(),
+                self.opts.palette.text.hsla(),
+                &self.opts.palette,
             ));
 
         if self.exporting {
-            form = form.child(muted_text("Kirjoitetaan tiedostoja..."));
+            form = form.child(muted_text("Kirjoitetaan tiedostoja...", &self.opts.palette));
         }
 
         if !self.exported.is_empty() {
@@ -589,14 +613,14 @@ impl MetsavalApp {
                         .flex()
                         .items_center()
                         .gap_2()
-                        .child(div().text_color(green()).child("✓"))
+                        .child(div().text_color(self.opts.palette.green.hsla()).child("✓"))
                         .child(
                             div()
                                 .flex_1()
                                 .min_w(px(0.))
                                 .text_size(px(11.))
                                 .font_family("monospace")
-                                .text_color(text())
+                                .text_color(self.opts.palette.text.hsla())
                                 .child(path.display().to_string()),
                         ),
                 );
@@ -609,9 +633,14 @@ impl MetsavalApp {
                 .flex()
                 .items_center()
                 .gap_2()
-                .child(small_button("open-mymaps", "Google My Maps", |_, _, _| {
-                    metsaval_core::maps::open_browser("https://www.google.com/mymaps");
-                }))
+                .child(small_button(
+                    "open-mymaps",
+                    "Google My Maps",
+                    |_, _, _| {
+                        metsaval_core::maps::open_browser("https://www.google.com/mymaps");
+                    },
+                    &self.opts.palette,
+                ))
                 .child(small_button(
                     "open-output",
                     "Avaa tulostekansio",
@@ -623,6 +652,7 @@ impl MetsavalApp {
                             );
                         }
                     }),
+                    &self.opts.palette,
                 )),
         );
 
@@ -635,23 +665,25 @@ impl MetsavalApp {
             .flex_col()
             .gap_2()
             .p_5()
-            .bg(panel())
+            .bg(self.opts.palette.panel.hsla())
             .border_1()
-            .border_color(border())
+            .border_color(self.opts.palette.border.hsla())
             .rounded_lg()
             .child(
                 div()
                     .text_size(px(22.))
                     .font_weight(FontWeight::BOLD)
-                    .text_color(text())
+                    .text_color(self.opts.palette.text.hsla())
                     .child("Metsäomaisuuden arvio"),
             )
             .child(muted_text(
                 "Syötä kiinteistötunnus ja hae arvio. Ohjelma hakee kiinteistön rajat, \
                  metsävarakuviot ja puustotiedot sekä määrittää laskennallisen arvon.",
+                &self.opts.palette,
             ))
             .child(muted_text(
                 "Tulokset voi tallentaa Excel-yhteenvetona ja Google Maps -tasona (KML).",
+                &self.opts.palette,
             ))
             .into_any_element()
     }
@@ -681,7 +713,7 @@ impl MetsavalApp {
                     .border_color(rgb(0x963737))
                     .rounded_md()
                     .text_size(px(13.))
-                    .text_color(red())
+                    .text_color(self.opts.palette.red.hsla())
                     .child(error.clone()),
             );
         }
@@ -690,12 +722,12 @@ impl MetsavalApp {
             page = page.child(
                 div()
                     .p_3()
-                    .bg(input_bg())
+                    .bg(self.opts.palette.input_bg.hsla())
                     .border_1()
-                    .border_color(border())
+                    .border_color(self.opts.palette.border.hsla())
                     .rounded_md()
                     .text_size(px(13.))
-                    .text_color(green())
+                    .text_color(self.opts.palette.green.hsla())
                     .child(notice.clone()),
             );
         }
@@ -708,18 +740,18 @@ impl MetsavalApp {
                 Input::new(&self.opts_input.api_key)
                     .content_type(InputContentType::Password)
                     .mask_toggle()
-                    .bg(input_bg()),
+                    .bg(self.opts.palette.input_bg.hsla()),
             ),
+            &self.opts.palette,
         );
 
         let gpkg_age_card = settings_card(
             "GeoPackagen säilytysaika",
             "Aika päivissä kunnes GeoPackaget poistetaan automaattisesti (vakio: 14)",
-            div()
-                .flex()
-                .flex_col()
-                .gap_2()
-                .child(Input::new(&self.opts_input.gpkg_age_days).bg(input_bg())),
+            div().flex().flex_col().gap_2().child(
+                Input::new(&self.opts_input.gpkg_age_days).bg(self.opts.palette.input_bg.hsla()),
+            ),
+            &self.opts.palette,
         );
 
         let save_settings_card = div().flex().flex_col().rounded_lg().child(secondary_button(
@@ -735,6 +767,8 @@ impl MetsavalApp {
                         this.set_all_opts(GlobalOptions {
                             api_key: Some(key),
                             gpkg_age_days: age,
+                            // Ei vielä muuta värejä
+                            palette: this.opts.palette.clone(),
                         });
                         this.notice = Some("Asetukset tallennettu!".to_string());
                         this.error = None
@@ -749,7 +783,8 @@ impl MetsavalApp {
 
                 cx.notify();
             }),
-            green(),
+            self.opts.palette.green.hsla(),
+            &self.opts.palette,
         ));
 
         let empty_gpkg_cache_card = settings_card(
@@ -775,8 +810,10 @@ impl MetsavalApp {
 
                     cx.notify();
                 }),
-                red(),
+                self.opts.palette.red.hsla(),
+                &self.opts.palette,
             )),
+            &self.opts.palette,
         );
 
         let empty_municipalities_card = settings_card(
@@ -800,8 +837,10 @@ impl MetsavalApp {
 
                     cx.notify();
                 }),
-                red(),
+                self.opts.palette.red.hsla(),
+                &self.opts.palette,
             )),
+            &self.opts.palette,
         );
 
         div()
@@ -811,7 +850,7 @@ impl MetsavalApp {
             .flex_1()
             .min_h(px(0.))
             .overflow_y_scroll()
-            .bg(bg())
+            .bg(self.opts.palette.bg.hsla())
             .p_5()
             .child(
                 page.child(api_key_card)
@@ -832,7 +871,7 @@ impl MetsavalApp {
             .min_h(px(0.))
             .gap_3()
             .p_5()
-            .bg(bg());
+            .bg(self.opts.palette.bg.hsla());
 
         let mut error_banner = None;
         if let Some(error) = &self.error {
@@ -844,7 +883,7 @@ impl MetsavalApp {
                     .border_color(rgb(0x963737))
                     .rounded_md()
                     .text_size(px(13.))
-                    .text_color(red())
+                    .text_color(self.opts.palette.red.hsla())
                     .child(error.clone())
                     .into_any_element(),
             );
@@ -857,7 +896,7 @@ impl MetsavalApp {
         let Some(valuation) = self.result.as_ref() else {
             return root
                 .child(self.welcome())
-                .child(section_title("Tapahtumat"))
+                .child(section_title("Tapahtumat", &self.opts.palette))
                 .child(self.log_view())
                 .into_any_element();
         };
@@ -891,13 +930,13 @@ impl MetsavalApp {
                         div()
                             .text_size(px(22.))
                             .font_weight(FontWeight::BOLD)
-                            .text_color(text())
+                            .text_color(self.opts.palette.text.hsla())
                             .child(valuation.property_id.clone()),
                     )
                     .child(
                         div()
                             .text_size(px(13.))
-                            .text_color(muted())
+                            .text_color(self.opts.palette.muted.hsla())
                             .child(valuation.municipality.clone().unwrap_or_default()),
                     ),
             )
@@ -908,7 +947,7 @@ impl MetsavalApp {
                     .flex()
                     .justify_end()
                     .text_size(px(11.))
-                    .text_color(muted())
+                    .text_color(self.opts.palette.muted.hsla())
                     .child(format!(
                         "{} palstaa · {}",
                         valuation.parcel_count, valuation.stand_layer,
@@ -919,11 +958,11 @@ impl MetsavalApp {
 
     fn stats(&self, valuation: &Valuation) -> AnyElement {
         let net_color = if valuation.total_value() >= 0.0 {
-            green()
+            self.opts.palette.green.hsla()
         } else {
-            red()
+            self.opts.palette.red.hsla()
         };
-        let neutral = text();
+        let neutral = self.opts.palette.text.hsla();
 
         div()
             .flex()
@@ -933,41 +972,49 @@ impl MetsavalApp {
                 "Laskennallinen arvo",
                 util::fmt_eur(valuation.total_value()),
                 net_color,
+                &self.opts.palette,
             ))
             .child(stat_card(
                 "Kiinteistön ala",
                 format!("{} ha", util::fmt_fi(valuation.property_area_ha, 2)),
                 neutral,
+                &self.opts.palette,
             ))
             .child(stat_card(
                 "Kuvioiden ala",
                 format!("{} ha", util::fmt_fi(valuation.totals.area_ha, 2)),
                 neutral,
+                &self.opts.palette,
             ))
             .child(stat_card(
                 "Puusto",
                 format!("{} m³", util::fmt_fi(valuation.totals.volume_m3, 0)),
                 neutral,
+                &self.opts.palette,
             ))
             .child(stat_card(
                 "Tulot",
                 util::fmt_eur(valuation.totals.income_eur),
                 neutral,
+                &self.opts.palette,
             ))
             .child(stat_card(
                 "Muuttuvat kulut",
                 util::fmt_eur(valuation.totals.costs_eur),
                 neutral,
+                &self.opts.palette,
             ))
             .child(stat_card(
                 "Kiinteät kulut",
                 util::fmt_eur(valuation.fixed_costs),
                 neutral,
+                &self.opts.palette,
             ))
             .child(stat_card(
                 "Kuvioita",
                 valuation.totals.stand_count.to_string(),
                 neutral,
+                &self.opts.palette,
             ))
             .into_any_element()
     }
@@ -985,6 +1032,7 @@ impl MetsavalApp {
                     this.tab = Tab::Stands;
                     cx.notify();
                 }),
+                &self.opts.palette,
             ))
             .child(tab_button(
                 "tab-species",
@@ -994,6 +1042,7 @@ impl MetsavalApp {
                     this.tab = Tab::Species;
                     cx.notify();
                 }),
+                &self.opts.palette,
             ))
             .child(tab_button(
                 "tab-log",
@@ -1003,6 +1052,7 @@ impl MetsavalApp {
                     this.tab = Tab::Log;
                     cx.notify();
                 }),
+                &self.opts.palette,
             ))
             .child(div().flex_1())
             .child(small_button(
@@ -1011,6 +1061,7 @@ impl MetsavalApp {
                 |_, _, _| {
                     metsaval_core::maps::open_browser("https://www.google.com/mymaps");
                 },
+                &self.opts.palette,
             ))
             .into_any_element()
     }
@@ -1024,14 +1075,14 @@ impl MetsavalApp {
             .flex_1()
             .min_h(px(0.))
             .p_3()
-            .bg(panel())
+            .bg(self.opts.palette.panel.hsla())
             .border_1()
-            .border_color(border())
+            .border_color(self.opts.palette.border.hsla())
             .rounded_md()
             .overflow_y_scroll()
             .track_scroll(&self.log_scroll)
             .when(self.logs.is_empty(), |view| {
-                view.child(muted_text("Ei tapahtumia."))
+                view.child(muted_text("Ei tapahtumia.", &self.opts.palette))
             })
             .children(
                 self.logs
@@ -1040,7 +1091,7 @@ impl MetsavalApp {
                         div()
                             .text_size(px(12.))
                             .font_family("monospace")
-                            .text_color(text())
+                            .text_color(self.opts.palette.text.hsla())
                             .child(line.clone())
                     })
                     .collect::<Vec<_>>(),
@@ -1056,7 +1107,7 @@ impl MetsavalApp {
             .unwrap_or(0);
 
         if count == 0 {
-            return muted_text("Ei kuvioita.");
+            return muted_text("Ei kuvioita.", &self.opts.palette);
         }
 
         let rows = cx.processor(move |this, range: Range<usize>, _, _| {
@@ -1068,12 +1119,18 @@ impl MetsavalApp {
                     valuation
                         .stand_values
                         .get(index)
-                        .map(|value| tables::stand_row(index, value))
+                        .map(|value| tables::stand_row(index, value, &this.opts.palette))
                 })
                 .collect::<Vec<_>>()
         });
 
-        tables::table("stands", &tables::STAND_COLUMNS, count, rows)
+        tables::table(
+            "stands",
+            &tables::STAND_COLUMNS,
+            count,
+            rows,
+            &self.opts.palette,
+        )
     }
 
     fn species_table(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -1084,7 +1141,7 @@ impl MetsavalApp {
             .unwrap_or(0);
 
         if count == 0 {
-            return muted_text("Ei puulajitietoja.");
+            return muted_text("Ei puulajitietoja.", &self.opts.palette);
         }
 
         let rows = cx.processor(move |this, range: Range<usize>, _, _| {
@@ -1096,12 +1153,18 @@ impl MetsavalApp {
                     valuation
                         .species_summary
                         .get(index)
-                        .map(|value| tables::species_row(index, value))
+                        .map(|value| tables::species_row(index, value, &this.opts.palette))
                 })
                 .collect::<Vec<_>>()
         });
 
-        tables::table("species", &tables::SPECIES_COLUMNS, count, rows)
+        tables::table(
+            "species",
+            &tables::SPECIES_COLUMNS,
+            count,
+            rows,
+            &self.opts.palette,
+        )
     }
 }
 
@@ -1128,9 +1191,9 @@ impl Render for MetsavalApp {
             .flex()
             .flex_col()
             .size_full()
-            .bg(bg())
+            .bg(self.opts.palette.bg.hsla())
             .text_size(px(13.))
-            .text_color(text())
+            .text_color(self.opts.palette.text.hsla())
             .child(header)
             .child(body)
     }

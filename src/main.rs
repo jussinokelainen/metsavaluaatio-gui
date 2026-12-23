@@ -17,8 +17,6 @@ use gpui_kit::assets::Assets;
 use gpui_kit::base::Root;
 use gpui_kit::{AppContext, Bounds, TitlebarOptions, WindowBounds, WindowOptions, px, size};
 
-use ui::{muted, text};
-
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 fn main() {
@@ -34,8 +32,6 @@ fn main() {
 
     app.run(|cx: &mut gpui_kit::App| {
         gpui_kit::init(cx);
-        gpui_kit::component::Theme::global_mut(cx).colors.caret = text();
-        gpui_kit::component::Theme::global_mut(cx).colors.foreground = muted();
         open_main_window(cx);
     });
 }

@@ -7,81 +7,74 @@ use gpui_kit::{
     prelude::*,
     px, rgb,
 };
+use serde::{Deserialize, Serialize};
 
-// Värit ovat hex-arvoja, jotta ne on helppo pitää yhdessä paikassa.
-const BG_HEX: u32 = 0x191c22;
-const PANEL_HEX: u32 = 0x21252e;
-const INPUT_BG_HEX: u32 = 0x2a2f3a;
-const BORDER_HEX: u32 = 0x3a4150;
-const TEXT_HEX: u32 = 0xe6e9ef;
-const MUTED_HEX: u32 = 0x969ba5;
-const GREEN_HEX: u32 = 0x58d68d;
-const RED_HEX: u32 = 0xff7878;
-const AMBER_HEX: u32 = 0xf0b450;
-const ACCENT_HEX: u32 = 0x4f7cff;
+#[derive(Deserialize, Serialize, Clone)]
+pub struct Color(u32);
 
-pub fn bg() -> Hsla {
-    rgb(BG_HEX).into()
+impl Color {
+    pub fn from_u32(from: u32) -> Self {
+        Color { 0: from }
+    }
+
+    pub fn hsla(&self) -> Hsla {
+        rgb(self.0).into()
+    }
 }
 
-pub fn panel() -> Hsla {
-    rgb(PANEL_HEX).into()
+#[derive(Deserialize, Serialize, Clone)]
+pub struct Palette {
+    pub bg: Color,
+    pub panel: Color,
+    pub input_bg: Color,
+    pub border: Color,
+    pub text: Color,
+    pub muted: Color,
+    pub green: Color,
+    pub red: Color,
+    pub amber: Color,
+    pub accent: Color,
 }
 
-pub fn input_bg() -> Hsla {
-    rgb(INPUT_BG_HEX).into()
+impl Default for Palette {
+    fn default() -> Self {
+        Self {
+            bg: Color::from_u32(0x191c22),
+            panel: Color::from_u32(0x21252e),
+            input_bg: Color::from_u32(0x2a2f3a),
+            border: Color::from_u32(0x3a4150),
+            text: Color::from_u32(0xe6e9ef),
+            muted: Color::from_u32(0x969ba5),
+            green: Color::from_u32(0x58d68d),
+            red: Color::from_u32(0xff7878),
+            amber: Color::from_u32(0xf0b450),
+            accent: Color::from_u32(0x4f7cff),
+        }
+    }
 }
 
-pub fn border() -> Hsla {
-    rgb(BORDER_HEX).into()
-}
-
-pub fn text() -> Hsla {
-    rgb(TEXT_HEX).into()
-}
-
-pub fn muted() -> Hsla {
-    rgb(MUTED_HEX).into()
-}
-
-pub fn green() -> Hsla {
-    rgb(GREEN_HEX).into()
-}
-
-pub fn red() -> Hsla {
-    rgb(RED_HEX).into()
-}
-
-pub fn amber() -> Hsla {
-    rgb(AMBER_HEX).into()
-}
-
-pub fn accent() -> Hsla {
-    rgb(ACCENT_HEX).into()
-}
-
-pub fn section_title(title: impl Into<SharedString>) -> AnyElement {
+pub fn section_title(title: impl Into<SharedString>, palette: &Palette) -> AnyElement {
     div()
         .text_size(px(15.))
         .font_weight(FontWeight::SEMIBOLD)
-        .text_color(text())
+        .text_color(palette.text.hsla())
         .child(title.into())
         .into_any_element()
 }
 
-pub fn field_label(label: impl Into<SharedString>) -> AnyElement {
+pub fn field_label(label: impl Into<SharedString>, palette: &Palette) -> AnyElement {
     div()
         .text_size(px(12.))
         .font_weight(FontWeight::SEMIBOLD)
-        .text_color(muted())
+        .text_color(palette.muted.hsla())
         .child(label.into())
         .into_any_element()
 }
 
-pub fn muted_text(message: impl Into<SharedString>) -> AnyElement {
+pub fn muted_text(message: impl Into<SharedString>, palette: &Palette) -> AnyElement {
     div()
         .text_size(px(12.))
-        .text_color(muted())
+        .text_color(palette.muted.hsla())
         .child(message.into())
         .into_any_element()
 }
@@ -92,6 +85,7 @@ pub fn primary_button(
     label: impl Into<SharedString>,
     enabled: bool,
     on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    palette: &Palette,
 ) -> impl IntoElement {
     let label = label.into();
     div()
@@ -102,13 +96,13 @@ pub fn primary_button(
         .w_full()
         .h(px(38.))
         .rounded_md()
-        .bg(accent())
+        .bg(palette.accent.hsla())
         .text_color(rgb(0xffffff))
         .font_weight(FontWeight::SEMIBOLD)
         .when(enabled, |button| {
             button
                 .cursor_pointer()
-                .hover(|style| style.bg(accent().opacity(0.85)))
+                .hover(|style| style.bg(palette.accent.hsla().opacity(0.85)))
                 .on_click(on_click)
         })
         .when(!enabled, |button| button.opacity(0.45))
@@ -122,6 +116,7 @@ pub fn secondary_button(
     enabled: bool,
     on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     text_color: Hsla,
+    palette: &Palette,
 ) -> impl IntoElement {
     let label = label.into();
     div()
@@ -132,14 +127,14 @@ pub fn secondary_button(
         .w_full()
         .h(px(34.))
         .rounded_md()
-        .bg(input_bg())
+        .bg(palette.input_bg.hsla())
         .border_1()
-        .border_color(border())
+        .border_color(palette.border.hsla())
         .text_color(text_color)
         .when(enabled, |button| {
             button
                 .cursor_pointer()
-                .hover(|style| style.bg(border()))
+                .hover(|style| style.bg(palette.border.hsla()))
                 .on_click(on_click)
         })
         .when(!enabled, |button| button.opacity(0.45))
@@ -151,6 +146,7 @@ pub fn small_button(
     id: &'static str,
     label: impl Into<SharedString>,
     on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    palette: &Palette,
 ) -> impl IntoElement {
     let label = label.into();
     div()
@@ -161,12 +157,12 @@ pub fn small_button(
         .h(px(28.))
         .px_3()
         .rounded_md()
-        .bg(input_bg())
+        .bg(palette.input_bg.hsla())
         .border_1()
-        .border_color(border())
-        .text_color(text())
+        .border_color(palette.border.hsla())
+        .text_color(palette.text.hsla())
         .cursor_pointer()
-        .hover(|style| style.bg(border()))
+        .hover(|style| style.bg(palette.border.hsla()))
         .on_click(on_click)
         .child(label)
 }
@@ -177,6 +173,7 @@ pub fn tab_button(
     label: impl Into<SharedString>,
     active: bool,
     on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    palette: &Palette,
 ) -> impl IntoElement {
     let label = label.into();
     div()
@@ -187,10 +184,24 @@ pub fn tab_button(
         .h(px(30.))
         .px_3()
         .rounded_md()
-        .bg(if active { accent() } else { panel() })
-        .text_color(if active { rgb(0xffffff).into() } else { text() })
+        .bg(if active {
+            palette.accent.hsla()
+        } else {
+            palette.panel.hsla()
+        })
+        .text_color(if active {
+            rgb(0xffffff).into()
+        } else {
+            palette.text.hsla()
+        })
         .cursor_pointer()
-        .hover(|style| style.bg(if active { accent() } else { input_bg() }))
+        .hover(|style| {
+            style.bg(if active {
+                palette.accent.hsla()
+            } else {
+                palette.input_bg.hsla()
+            })
+        })
         .on_click(on_click)
         .child(label)
 }
@@ -200,6 +211,7 @@ pub fn icon_button(
     id: &'static str,
     icon: IconName,
     on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    palette: &Palette,
 ) -> impl IntoElement {
     div()
         .id(id)
@@ -210,9 +222,14 @@ pub fn icon_button(
         .h(px(32.))
         .rounded_md()
         .cursor_pointer()
-        .hover(|style| style.bg(input_bg()))
+        .hover(|style| style.bg(palette.bg.hsla()))
         .on_click(on_click)
-        .child(Icon::new(icon).w(px(18.)).h(px(18.)).text_color(text()))
+        .child(
+            Icon::new(icon)
+                .w(px(18.))
+                .h(px(18.))
+                .text_color(palette.text.hsla()),
+        )
 }
 
 /// Yhteenvedon tunnuslukukortti.
@@ -220,6 +237,7 @@ pub fn stat_card(
     label: impl Into<SharedString>,
     value: impl Into<SharedString>,
     value_color: Hsla,
+    palette: &Palette,
 ) -> impl IntoElement {
     div()
         .flex()
@@ -227,14 +245,14 @@ pub fn stat_card(
         .gap_1()
         .w(px(150.))
         .p_3()
-        .bg(panel())
+        .bg(palette.panel.hsla())
         .border_1()
-        .border_color(border())
+        .border_color(palette.border.hsla())
         .rounded_md()
         .child(
             div()
                 .text_size(px(11.))
-                .text_color(muted())
+                .text_color(palette.muted.hsla())
                 .child(label.into()),
         )
         .child(
@@ -251,18 +269,19 @@ pub fn settings_card(
     title: &'static str,
     description: impl Into<SharedString>,
     body: impl IntoElement,
+    palette: &Palette,
 ) -> AnyElement {
     div()
         .flex()
         .flex_col()
         .gap_3()
         .p_4()
-        .bg(panel())
+        .bg(palette.panel.hsla())
         .border_1()
-        .border_color(border())
+        .border_color(palette.border.hsla())
         .rounded_lg()
-        .child(section_title(title))
-        .child(muted_text(description))
+        .child(section_title(title, palette))
+        .child(muted_text(description, palette))
         .child(body)
         .into_any_element()
 }

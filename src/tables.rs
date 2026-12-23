@@ -8,7 +8,7 @@ use std::ops::Range;
 use metsaval_core::consts::Cutting;
 use metsaval_core::model::{SpeciesSummary, StandValue};
 
-use crate::ui::{border, green, input_bg, muted, panel, red, text};
+use crate::ui::Palette;
 use crate::util;
 
 // ---------------------------------------------------------------------------
@@ -158,6 +158,7 @@ pub fn table(
     columns: &'static [Column],
     count: usize,
     rows: impl Fn(Range<usize>, &mut Window, &mut App) -> Vec<AnyElement> + 'static,
+    palette: &Palette,
 ) -> AnyElement {
     let content_width: f32 = columns
         .iter()
@@ -178,9 +179,9 @@ pub fn table(
         .flex_col()
         .flex_1()
         .min_h(px(0.))
-        .bg(panel())
+        .bg(palette.panel.hsla())
         .border_1()
-        .border_color(border())
+        .border_color(palette.border.hsla())
         .rounded_md()
         .overflow_hidden()
         .child(
@@ -197,17 +198,17 @@ pub fn table(
                             .items_center()
                             .h(px(30.))
                             .px_2()
-                            .bg(input_bg())
+                            .bg(palette.input_bg.hsla())
                             .border_b_1()
-                            .border_color(border())
+                            .border_color(palette.border.hsla())
                             .text_size(px(11.))
                             .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(muted())
+                            .text_color(palette.muted.hsla())
                             .children(columns.iter().map(|column| {
                                 column_cell(column)
                                     .text_size(px(11.))
                                     .font_weight(FontWeight::SEMIBOLD)
-                                    .text_color(muted())
+                                    .text_color(palette.muted.hsla())
                                     .child(column.title)
                             })),
                     )
@@ -262,48 +263,72 @@ fn text_cell(value: impl Into<SharedString>, color: Hsla) -> Div {
         .child(value.into())
 }
 
-fn row_shell(index: usize) -> Div {
+fn row_shell(index: usize, palette: &Palette) -> Div {
     div()
         .flex()
         .items_center()
         .h(px(ROW_HEIGHT))
         .px_2()
         .border_b_1()
-        .border_color(border().opacity(0.45))
-        .when(index % 2 == 1, |row| row.bg(input_bg().opacity(0.35)))
+        .border_color(palette.border.hsla().opacity(0.45))
+        .when(index % 2 == 1, |row| {
+            row.bg(palette.input_bg.hsla().opacity(0.35))
+        })
 }
 
-pub fn stand_row(index: usize, value: &StandValue) -> AnyElement {
-    let net_color = if value.net_eur < 0.0 { red() } else { green() };
+pub fn stand_row(index: usize, value: &StandValue, palette: &Palette) -> AnyElement {
+    let net_color = if value.net_eur < 0.0 {
+        palette.red.hsla()
+    } else {
+        palette.green.hsla()
+    };
     let area = value
         .area
         .map(|a| util::fmt_fi(a, 2))
         .unwrap_or_else(|| "–".into());
 
-    let mut row = row_shell(index);
+    let mut row = row_shell(index, palette);
 
     for column in &STAND_COLUMNS {
         let cell = column_cell(column);
         row = row.child(match column.title {
             "Kuvio" => cell.child(monospace(
                 standtitle(value.standnumber, value.standid),
-                text(),
+                palette.text.hsla(),
             )),
             "Hakkuuehdotus" => cell.child(text_cell(
                 cutting_text(value.cutting, value.cuttingproposalyear),
-                text(),
+                palette.text.hsla(),
             )),
             "Runkoluku, kpl/ha" => cell.child(monospace(
                 util::fmt_fi(value.stemcount.unwrap_or(0.0), 0),
-                text(),
+                palette.text.hsla(),
             )),
-            "Ala, ha" => cell.child(monospace(area.clone(), text())),
-            "Tilavuus m³/ha" => cell.child(monospace(util::fmt_fi(value.volume, 1), text())),
-            "Tukkia m³/ha" => cell.child(monospace(util::fmt_fi(value.sawlogvolume, 1), text())),
-            "Kuitua m³/ha" => cell.child(monospace(util::fmt_fi(value.pulpwoodvolume, 1), text())),
-            "Kasvu, %" => cell.child(monospace(util::fmt_pct(value.growth_pct), text())),
-            "Tulot, €" => cell.child(monospace(util::fmt_eur(value.income_eur), text())),
-            "Menot, €" => cell.child(monospace(util::fmt_eur(value.costs_eur), text())),
+            "Ala, ha" => cell.child(monospace(area.clone(), palette.text.hsla())),
+            "Tilavuus m³/ha" => cell.child(monospace(
+                util::fmt_fi(value.volume, 1),
+                palette.text.hsla(),
+            )),
+            "Tukkia m³/ha" => cell.child(monospace(
+                util::fmt_fi(value.sawlogvolume, 1),
+                palette.text.hsla(),
+            )),
+            "Kuitua m³/ha" => cell.child(monospace(
+                util::fmt_fi(value.pulpwoodvolume, 1),
+                palette.text.hsla(),
+            )),
+            "Kasvu, %" => cell.child(monospace(
+                util::fmt_pct(value.growth_pct),
+                palette.text.hsla(),
+            )),
+            "Tulot, €" => cell.child(monospace(
+                util::fmt_eur(value.income_eur),
+                palette.text.hsla(),
+            )),
+            "Menot, €" => cell.child(monospace(
+                util::fmt_eur(value.costs_eur),
+                palette.text.hsla(),
+            )),
             _ => cell.child(text_cell(util::fmt_eur(value.net_eur), net_color)),
         });
     }
@@ -311,42 +336,63 @@ pub fn stand_row(index: usize, value: &StandValue) -> AnyElement {
     row.into_any_element()
 }
 
-pub fn species_row(index: usize, value: &SpeciesSummary) -> AnyElement {
+pub fn species_row(index: usize, value: &SpeciesSummary, palette: &Palette) -> AnyElement {
     let age = value
         .age
         .map(|age| util::fmt_fi(age, 0))
         .unwrap_or_else(|| "–".into());
 
-    let mut row = row_shell(index);
+    let mut row = row_shell(index, palette);
 
     for column in &SPECIES_COLUMNS {
         let cell = column_cell(column);
         row = row.child(match column.title {
             "Kuvio" => cell.child(monospace(
                 standtitle(value.standnumber, value.standid),
-                text(),
+                palette.text.hsla(),
             )),
-            "Puulaji" => cell.child(text_cell(value.species.name(), text())),
+            "Puulaji" => cell.child(text_cell(value.species.name(), palette.text.hsla())),
             "Hakkuuehdotus" => cell.child(text_cell(
                 cutting_text(value.cutting, value.cuttingproposalyear),
-                text(),
+                palette.text.hsla(),
             )),
-            "Ikä, v" => cell.child(monospace(age.clone(), text())),
-            "Runkoluku, kpl/ha" => cell.child(monospace(util::fmt_fi(value.stemcount, 0), text())),
+            "Ikä, v" => cell.child(monospace(age.clone(), palette.text.hsla())),
+            "Runkoluku, kpl/ha" => cell.child(monospace(
+                util::fmt_fi(value.stemcount, 0),
+                palette.text.hsla(),
+            )),
             "Keskiläpimitta, cm" => cell.child(monospace(
                 util::fmt_fi(value.meandiameter.unwrap_or(0.0), 1),
-                text(),
+                palette.text.hsla(),
             )),
             "Keskipituus, cm" => cell.child(monospace(
                 util::fmt_fi(value.meanheight.unwrap_or(0.0), 1),
-                text(),
+                palette.text.hsla(),
             )),
-            "Tilavuus m³/ha" => cell.child(monospace(util::fmt_fi(value.volume, 1), text())),
-            "Tukkia m³/ha" => cell.child(monospace(util::fmt_fi(value.sawlogvolume, 1), text())),
-            "Kuitua m³/ha" => cell.child(monospace(util::fmt_fi(value.pulpwoodvolume, 1), text())),
-            "Tilavuuskasvu, %" => cell.child(monospace(util::fmt_pct(value.growth_pct), text())),
-            "Arvokasvu, %" => cell.child(text_cell(util::fmt_pct(value.value_growth_pct), text())),
-            _ => cell.child(text_cell(util::fmt_eur(value.value_eur), green())),
+            "Tilavuus m³/ha" => cell.child(monospace(
+                util::fmt_fi(value.volume, 1),
+                palette.text.hsla(),
+            )),
+            "Tukkia m³/ha" => cell.child(monospace(
+                util::fmt_fi(value.sawlogvolume, 1),
+                palette.text.hsla(),
+            )),
+            "Kuitua m³/ha" => cell.child(monospace(
+                util::fmt_fi(value.pulpwoodvolume, 1),
+                palette.text.hsla(),
+            )),
+            "Tilavuuskasvu, %" => cell.child(monospace(
+                util::fmt_pct(value.growth_pct),
+                palette.text.hsla(),
+            )),
+            "Arvokasvu, %" => cell.child(text_cell(
+                util::fmt_pct(value.value_growth_pct),
+                palette.text.hsla(),
+            )),
+            _ => cell.child(text_cell(
+                util::fmt_eur(value.value_eur),
+                palette.green.hsla(),
+            )),
         });
     }
 
