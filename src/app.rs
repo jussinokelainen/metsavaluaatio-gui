@@ -16,9 +16,8 @@ use std::time::Duration;
 use crate::form::{RunForm, prepare_run};
 use crate::pipeline::{self, RunOptions, Valuation, run_worker};
 use crate::ui::{
-    Color, Palette, PaletteInput, field_label, icon_button, muted_text, palette_card,
-    primary_button, secondary_button, section_title, settings_card, small_button, stat_card,
-    tab_button,
+    Palette, PaletteInput, field_label, icon_button, muted_text, palette_card, primary_button,
+    secondary_button, section_title, settings_card, small_button, stat_card, tab_button,
 };
 use crate::{VERSION, tables, util};
 use crate::{settings, update};
@@ -969,41 +968,38 @@ impl MetsavalApp {
             "Tallenna Asetukset",
             true,
             cx.listener(|this, _, _, cx| {
-                let age = this.opts_input.gpkg_age_days.read(cx).value().to_string();
-
+                this.error = None;
                 let key = this.opts_input.api_key.read(cx).value().to_string();
-                let new_palette = Palette {
-                    bg: Color::from_str(&this.opts_input.palette.bg.read(cx).value()),
-                    input_bg: Color::from_str(&this.opts_input.palette.input_bg.read(cx).value()),
-                    panel: Color::from_str(&this.opts_input.palette.panel.read(cx).value()),
-                    border: Color::from_str(&this.opts_input.palette.border.read(cx).value()),
-                    text: Color::from_str(&this.opts_input.palette.text.read(cx).value()),
-                    accent: Color::from_str(&this.opts_input.palette.accent.read(cx).value()),
-                    amber: Color::from_str(&this.opts_input.palette.amber.read(cx).value()),
-                    green: Color::from_str(&this.opts_input.palette.green.read(cx).value()),
-                    red: Color::from_str(&this.opts_input.palette.red.read(cx).value()),
-                    muted: Color::from_str(&this.opts_input.palette.muted.read(cx).value()),
-                    error_bg: Color::from_str(&this.opts_input.palette.error_bg.read(cx).value()),
-                    error_border: Color::from_str(
-                        &this.opts_input.palette.error_border.read(cx).value(),
-                    ),
-                };
-                match age.parse::<i64>() {
-                    Ok(age) => {
-                        this.set_all_opts(GlobalOptions {
-                            api_key: Some(key),
-                            gpkg_age_days: age,
-                            palette: new_palette,
-                        });
-                        this.notice = Some("Asetukset tallennettu!".to_string());
-                        this.error = None
+                let new_palette = match Palette::from_input(&this.opts_input.palette, cx) {
+                    Ok(new) => new,
+                    Err(e) => {
+                        this.notice = None;
+                        this.error = Some(e);
+                        this.opts.palette.clone()
                     }
-                    Err(error) => {
+                };
+
+                let age_str = this.opts_input.gpkg_age_days.read(cx).value().to_string();
+                let new_age = match age_str.parse::<i64>() {
+                    Ok(age) => age,
+                    Err(e) => {
                         this.notice = None;
                         this.error = Some(format!(
-                            "Asetusten tallennus epäonnistui (GeoPackagen säilytysaika): {error:#}"
+                            "Asetusten tallennus epäonnistui (GeoPackagen säilytysaika): {e:#}"
                         ));
+                        // Vakio säilytysaika, tän ei pitäis ikinä tallentua
+                        14
                     }
+                };
+
+                if this.error.is_none() {
+                    this.set_all_opts(GlobalOptions {
+                        api_key: Some(key),
+                        gpkg_age_days: new_age,
+                        palette: new_palette,
+                    });
+                    this.notice = Some("Asetukset tallennettu!".to_string());
+                    this.error = None
                 }
 
                 cx.notify();

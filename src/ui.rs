@@ -10,6 +10,8 @@ use gpui_kit::{
 };
 use serde::{Deserialize, Serialize};
 
+use crate::app::MetsavalApp;
+
 #[derive(Deserialize, Serialize, Clone)]
 pub struct Color {
     pub s: String,
@@ -17,31 +19,38 @@ pub struct Color {
 }
 
 impl Color {
-    pub fn from_str(from: &str) -> Self {
+    pub fn from_u32(from: u32) -> Self {
         Color {
-            s: from.to_owned(),
-            value: Self::to_u32(from),
+            s: format!("{:X}", from),
+            value: from,
         }
     }
 
+    pub fn from_str(from: &str) -> Result<Self, String> {
+        Ok(Color {
+            s: from.to_owned(),
+            value: Self::to_u32(from)?,
+        })
+    }
+
     /// Tries to parse the color string into an u32, returns 0xffffff if it fails
-    fn to_u32(from: &str) -> u32 {
+    fn to_u32(from: &str) -> Result<u32, String> {
         if from.len() == 6 {
             if let Ok(num) = u32::from_str_radix(from, 16) {
-                num
+                Ok(num)
             } else {
-                0xffffff
+                Err(format!("Virheellinen heksadesimaaliluku: {}", from))
             }
         } else if from.len() == 7 {
             if let Some(tmp) = from.strip_prefix("#")
                 && let Ok(num) = u32::from_str_radix(&tmp, 16)
             {
-                num
+                Ok(num)
             } else {
-                0xffffff
+                Err(format!("Virheellinen heksadesimaaliluku: {}", from))
             }
         } else {
-            0xffffff
+            Err(format!("Virheellinen heksadesimaaliluku: {}", from))
         }
     }
 
@@ -66,21 +75,40 @@ pub struct Palette {
     pub error_border: Color,
 }
 
+impl Palette {
+    pub fn from_input(input: &PaletteInput, cx: &mut Context<MetsavalApp>) -> Result<Self, String> {
+        Ok(Palette {
+            bg: Color::from_str(&input.bg.read(cx).value())?,
+            input_bg: Color::from_str(&input.input_bg.read(cx).value())?,
+            panel: Color::from_str(&input.panel.read(cx).value())?,
+            border: Color::from_str(&input.border.read(cx).value())?,
+            text: Color::from_str(&input.text.read(cx).value())?,
+            accent: Color::from_str(&input.accent.read(cx).value())?,
+            amber: Color::from_str(&input.amber.read(cx).value())?,
+            green: Color::from_str(&input.green.read(cx).value())?,
+            red: Color::from_str(&input.red.read(cx).value())?,
+            muted: Color::from_str(&input.muted.read(cx).value())?,
+            error_bg: Color::from_str(&input.error_bg.read(cx).value())?,
+            error_border: Color::from_str(&input.error_border.read(cx).value())?,
+        })
+    }
+}
+
 impl Default for Palette {
     fn default() -> Self {
         Self {
-            bg: Color::from_str("#191C22"),
-            panel: Color::from_str("#21252E"),
-            input_bg: Color::from_str("#2A2F3A"),
-            border: Color::from_str("#3A4150"),
-            text: Color::from_str("#E6E9EF"),
-            muted: Color::from_str("#969BA5"),
-            green: Color::from_str("#58D68D"),
-            red: Color::from_str("#FF7878"),
-            amber: Color::from_str("#F0B450"),
-            accent: Color::from_str("#4F7CFF"),
-            error_bg: Color::from_str("#3A1818"),
-            error_border: Color::from_str("#963737"),
+            bg: Color::from_u32(0x191C22),
+            panel: Color::from_u32(0x21252E),
+            input_bg: Color::from_u32(0x2A2F3A),
+            border: Color::from_u32(0x3A4150),
+            text: Color::from_u32(0xE6E9EF),
+            muted: Color::from_u32(0x969BA5),
+            green: Color::from_u32(0x58D68D),
+            red: Color::from_u32(0xFF7878),
+            amber: Color::from_u32(0xF0B450),
+            accent: Color::from_u32(0x4F7CFF),
+            error_bg: Color::from_u32(0x3A1818),
+            error_border: Color::from_u32(0x963737),
         }
     }
 }
