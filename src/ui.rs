@@ -10,15 +10,36 @@ use gpui_kit::{
 use serde::{Deserialize, Serialize};
 
 #[derive(Deserialize, Serialize, Clone)]
-pub struct Color(u32);
+pub struct Color(String);
 
 impl Color {
-    pub fn from_u32(from: u32) -> Self {
-        Color { 0: from }
+    pub fn from_str(from: &str) -> Self {
+        Color { 0: from.to_owned() }
+    }
+
+    /// Tries to parse the color string into an u32, returns 0xffffff if it fails
+    fn to_u32(&self) -> u32 {
+        if self.0.len() == 6 {
+            if let Ok(num) = u32::from_str_radix(&self.0, 16) {
+                num
+            } else {
+                0xffffff
+            }
+        } else if self.0.len() == 7 {
+            if let Some(tmp) = self.0.strip_prefix("#")
+                && let Ok(num) = u32::from_str_radix(&tmp, 16)
+            {
+                num
+            } else {
+                0xffffff
+            }
+        } else {
+            0xffffff
+        }
     }
 
     pub fn hsla(&self) -> Hsla {
-        rgb(self.0).into()
+        rgb(self.to_u32()).into()
     }
 }
 
@@ -39,16 +60,16 @@ pub struct Palette {
 impl Default for Palette {
     fn default() -> Self {
         Self {
-            bg: Color::from_u32(0x191c22),
-            panel: Color::from_u32(0x21252e),
-            input_bg: Color::from_u32(0x2a2f3a),
-            border: Color::from_u32(0x3a4150),
-            text: Color::from_u32(0xe6e9ef),
-            muted: Color::from_u32(0x969ba5),
-            green: Color::from_u32(0x58d68d),
-            red: Color::from_u32(0xff7878),
-            amber: Color::from_u32(0xf0b450),
-            accent: Color::from_u32(0x4f7cff),
+            bg: Color::from_str("#191C22"),
+            panel: Color::from_str("#21252E"),
+            input_bg: Color::from_str("#2A2F3A"),
+            border: Color::from_str("#3A4150"),
+            text: Color::from_str("#E6E9EF"),
+            muted: Color::from_str("#969BA5"),
+            green: Color::from_str("#58D68D"),
+            red: Color::from_str("#FF7878"),
+            amber: Color::from_str("#F0B450"),
+            accent: Color::from_str("#4F7CFF"),
         }
     }
 }
