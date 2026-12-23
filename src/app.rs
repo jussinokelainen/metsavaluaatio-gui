@@ -16,8 +16,9 @@ use std::time::Duration;
 use crate::form::{RunForm, prepare_run};
 use crate::pipeline::{self, RunOptions, Valuation, run_worker};
 use crate::ui::{
-    Palette, PaletteInput, field_label, icon_button, muted_text, primary_button, secondary_button,
-    section_title, settings_card, small_button, stat_card, tab_button,
+    Color, Palette, PaletteInput, field_label, icon_button, muted_text, palette_card,
+    primary_button, secondary_button, section_title, settings_card, small_button, stat_card,
+    tab_button,
 };
 use crate::{VERSION, tables, util};
 use crate::{settings, update};
@@ -745,7 +746,7 @@ impl MetsavalApp {
     }
 
     /// Sovelluksen laajuiset väriasetukset.
-    fn palette_page(&mut self, cx: &mut Context<Self>) -> AnyElement {
+    fn palette_page(&mut self) -> AnyElement {
         let mut page = div()
             .flex()
             .flex_col()
@@ -782,83 +783,73 @@ impl MetsavalApp {
             );
         }
 
-        let bg_card = settings_card(
+        let bg_card = palette_card(
             "Taustaväri",
-            "Pääväri taustalle",
             div().flex().flex_col().gap_2().child(
                 Input::new(&self.opts_input.palette.bg).bg(self.opts.palette.input_bg.hsla()),
             ),
             &self.opts.palette,
         );
-        let input_bg_card = settings_card(
+        let input_bg_card = palette_card(
             "Kentän tausta",
-            "Väri tekstikenttien taustoille",
             div().flex().flex_col().gap_2().child(
                 Input::new(&self.opts_input.palette.input_bg).bg(self.opts.palette.input_bg.hsla()),
             ),
             &self.opts.palette,
         );
-        let border_card = settings_card(
+        let border_card = palette_card(
             "Reunat",
-            "Reunusten väri",
             div().flex().flex_col().gap_2().child(
-                Input::new(&self.opts_input.palette.input_bg).bg(self.opts.palette.input_bg.hsla()),
+                Input::new(&self.opts_input.palette.border).bg(self.opts.palette.input_bg.hsla()),
             ),
             &self.opts.palette,
         );
-        let accent_card = settings_card(
+        let accent_card = palette_card(
             "Aksenttiväri",
-            "Aksenttien väri",
             div().flex().flex_col().gap_2().child(
-                Input::new(&self.opts_input.palette.input_bg).bg(self.opts.palette.input_bg.hsla()),
+                Input::new(&self.opts_input.palette.accent).bg(self.opts.palette.input_bg.hsla()),
             ),
             &self.opts.palette,
         );
-        let panel_card = settings_card(
-            "Paneelin väri",
+        let panel_card = palette_card(
             "Paneelin väri",
             div().flex().flex_col().gap_2().child(
-                Input::new(&self.opts_input.palette.input_bg).bg(self.opts.palette.input_bg.hsla()),
+                Input::new(&self.opts_input.palette.panel).bg(self.opts.palette.input_bg.hsla()),
             ),
             &self.opts.palette,
         );
-        let text_card = settings_card(
+        let text_card = palette_card(
             "Tekstin väri",
-            "Pääväri tekstille",
             div().flex().flex_col().gap_2().child(
-                Input::new(&self.opts_input.palette.input_bg).bg(self.opts.palette.input_bg.hsla()),
+                Input::new(&self.opts_input.palette.text).bg(self.opts.palette.input_bg.hsla()),
             ),
             &self.opts.palette,
         );
-        let muted_card = settings_card(
+        let muted_card = palette_card(
             "Tumma väri",
-            "Himmennetyn tekstin väri",
             div().flex().flex_col().gap_2().child(
-                Input::new(&self.opts_input.palette.input_bg).bg(self.opts.palette.input_bg.hsla()),
+                Input::new(&self.opts_input.palette.muted).bg(self.opts.palette.input_bg.hsla()),
             ),
             &self.opts.palette,
         );
-        let green_card = settings_card(
+        let green_card = palette_card(
             "Vihreä",
-            "Vihreän väri",
             div().flex().flex_col().gap_2().child(
-                Input::new(&self.opts_input.palette.input_bg).bg(self.opts.palette.input_bg.hsla()),
+                Input::new(&self.opts_input.palette.green).bg(self.opts.palette.input_bg.hsla()),
             ),
             &self.opts.palette,
         );
-        let red_card = settings_card(
+        let red_card = palette_card(
             "Punainen",
-            "Punaisen väri",
             div().flex().flex_col().gap_2().child(
-                Input::new(&self.opts_input.palette.input_bg).bg(self.opts.palette.input_bg.hsla()),
+                Input::new(&self.opts_input.palette.red).bg(self.opts.palette.input_bg.hsla()),
             ),
             &self.opts.palette,
         );
-        let amber_card = settings_card(
+        let amber_card = palette_card(
             "Oranssi",
-            "Oranssin väri",
             div().flex().flex_col().gap_2().child(
-                Input::new(&self.opts_input.palette.input_bg).bg(self.opts.palette.input_bg.hsla()),
+                Input::new(&self.opts_input.palette.amber).bg(self.opts.palette.input_bg.hsla()),
             ),
             &self.opts.palette,
         );
@@ -956,13 +947,24 @@ impl MetsavalApp {
                 let age = this.opts_input.gpkg_age_days.read(cx).value().to_string();
 
                 let key = this.opts_input.api_key.read(cx).value().to_string();
+                let new_palette = Palette {
+                    bg: Color::from_str(&this.opts_input.palette.bg.read(cx).value()),
+                    input_bg: Color::from_str(&this.opts_input.palette.input_bg.read(cx).value()),
+                    panel: Color::from_str(&this.opts_input.palette.panel.read(cx).value()),
+                    border: Color::from_str(&this.opts_input.palette.border.read(cx).value()),
+                    text: Color::from_str(&this.opts_input.palette.text.read(cx).value()),
+                    accent: Color::from_str(&this.opts_input.palette.accent.read(cx).value()),
+                    amber: Color::from_str(&this.opts_input.palette.amber.read(cx).value()),
+                    green: Color::from_str(&this.opts_input.palette.green.read(cx).value()),
+                    red: Color::from_str(&this.opts_input.palette.red.read(cx).value()),
+                    muted: Color::from_str(&this.opts_input.palette.muted.read(cx).value()),
+                };
                 match age.parse::<i64>() {
                     Ok(age) => {
                         this.set_all_opts(GlobalOptions {
                             api_key: Some(key),
                             gpkg_age_days: age,
-                            // Ei vielä muuta värejä
-                            palette: this.opts.palette.clone(),
+                            palette: new_palette,
                         });
                         this.notice = Some("Asetukset tallennettu!".to_string());
                         this.error = None
@@ -1381,7 +1383,7 @@ impl Render for MetsavalApp {
 
         let body = match self.screen {
             Screen::Settings => self.settings_page(cx),
-            Screen::Palette => self.palette_page(cx),
+            Screen::Palette => self.palette_page(),
             Screen::Main => {
                 let sidebar = self.sidebar(cx);
                 let content = self.content(cx);

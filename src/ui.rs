@@ -309,6 +309,22 @@ pub fn stat_card(
         )
 }
 
+/// Paletin muokkaussivun kortti yksittäiselle värille
+pub fn palette_card(title: &'static str, body: impl IntoElement, palette: &Palette) -> AnyElement {
+    div()
+        .flex()
+        .flex_col()
+        .gap_3()
+        .p_4()
+        .bg(palette.panel.hsla())
+        .border_1()
+        .border_color(palette.border.hsla())
+        .rounded_lg()
+        .child(section_title(title, palette))
+        .child(body)
+        .into_any_element()
+}
+
 /// Asetussivun kortti, johon yksittäiset asetukset ryhmitellään.
 pub fn settings_card(
     title: &'static str,

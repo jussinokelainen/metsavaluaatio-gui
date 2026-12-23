@@ -27,7 +27,7 @@
     "tag": null,
     "file": null,
     "line": null,
-    "done": false
+    "done": true
   },
   {
     "title": "palette",
@@ -37,7 +37,7 @@
     "tag": null,
     "file": null,
     "line": null,
-    "done": false
+    "done": true
   },
   {
     "title": "kuvake",
@@ -64,6 +64,26 @@
     "content": "tee erillinen funktio värien muokkauskorteille, ne voi olla yksinkertaisempia / parempia",
     "time": 1798040310,
     "priority": 1,
+    "tag": null,
+    "file": null,
+    "line": null,
+    "done": true
+  },
+  {
+    "title": "virheelliset värit",
+    "content": "jos käyttäjä antaa virheellisen värin, ilmoita siitä jotenkin, ja options.json tiedostoon ei pitäis tallentaa virheellisiä värejä",
+    "time": 1798041738,
+    "priority": 9,
+    "tag": null,
+    "file": null,
+    "line": null,
+    "done": false
+  },
+  {
+    "title": "värivalitsin",
+    "content": "muuta värien muokkaus pelkän hex-koodin kirjoittamisesta värivalitsimen käyttöön",
+    "time": 1798041894,
+    "priority": 15,
     "tag": null,
     "file": null,
     "line": null,
