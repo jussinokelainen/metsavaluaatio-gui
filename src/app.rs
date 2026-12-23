@@ -16,8 +16,8 @@ use std::time::Duration;
 use crate::form::{RunForm, prepare_run};
 use crate::pipeline::{self, RunOptions, Valuation, run_worker};
 use crate::ui::{
-    Palette, field_label, icon_button, muted_text, primary_button, secondary_button, section_title,
-    settings_card, small_button, stat_card, tab_button,
+    Palette, PaletteInput, field_label, icon_button, muted_text, primary_button, secondary_button,
+    section_title, settings_card, small_button, stat_card, tab_button,
 };
 use crate::{VERSION, tables, util};
 use crate::{settings, update};
@@ -39,6 +39,7 @@ pub enum ExportMessage {
 pub enum Screen {
     Main,
     Settings,
+    Palette,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -62,6 +63,7 @@ impl Default for GlobalOptions {
 pub struct GlobalOptionsInput {
     pub api_key: Entity<InputState>,
     pub gpkg_age_days: Entity<InputState>,
+    pub palette: PaletteInput,
 }
 
 impl GlobalOptionsInput {
@@ -74,9 +76,24 @@ impl GlobalOptionsInput {
 
         let gpkg_age_input =
             cx.new(|cx| InputState::new(window, cx).default_value(opts.gpkg_age_days.to_string()));
+
+        let palette_input = PaletteInput {
+            bg: cx.new(|cx| InputState::new(window, cx).default_value(&opts.palette.bg.0)),
+            accent: cx.new(|cx| InputState::new(window, cx).default_value(&opts.palette.accent.0)),
+            panel: cx.new(|cx| InputState::new(window, cx).default_value(&opts.palette.panel.0)),
+            amber: cx.new(|cx| InputState::new(window, cx).default_value(&opts.palette.amber.0)),
+            input_bg: cx
+                .new(|cx| InputState::new(window, cx).default_value(&opts.palette.input_bg.0)),
+            border: cx.new(|cx| InputState::new(window, cx).default_value(&opts.palette.border.0)),
+            green: cx.new(|cx| InputState::new(window, cx).default_value(&opts.palette.green.0)),
+            text: cx.new(|cx| InputState::new(window, cx).default_value(&opts.palette.text.0)),
+            muted: cx.new(|cx| InputState::new(window, cx).default_value(&opts.palette.muted.0)),
+            red: cx.new(|cx| InputState::new(window, cx).default_value(&opts.palette.red.0)),
+        };
         Self {
             api_key: api_key_input,
             gpkg_age_days: gpkg_age_input,
+            palette: palette_input,
         }
     }
 }
@@ -374,8 +391,8 @@ impl MetsavalApp {
     fn header(&mut self, cx: &mut Context<Self>) -> AnyElement {
         let has_key = !self.opts.api_key.as_ref().is_some_and(|s| s.is_empty());
 
-        let title = if self.screen == Screen::Settings {
-            div()
+        let title = match self.screen {
+            Screen::Settings => div()
                 .flex()
                 .items_center()
                 .gap_2()
@@ -397,9 +414,31 @@ impl MetsavalApp {
                         .font_weight(FontWeight::BOLD)
                         .text_color(self.opts.palette.text.hsla())
                         .child("Asetukset"),
-                )
-        } else {
-            div()
+                ),
+            Screen::Palette => div()
+                .flex()
+                .items_center()
+                .gap_2()
+                .child(icon_button(
+                    "back-to-settings",
+                    IconName::ArrowLeft,
+                    cx.listener(|this, _, _, cx| {
+                        this.screen = Screen::Settings;
+                        this.notice = Some("Muista tallentaa värit!".to_owned());
+                        this.error = None;
+                        settings::save_options(&this.opts);
+                        cx.notify();
+                    }),
+                    &self.opts.palette,
+                ))
+                .child(
+                    div()
+                        .text_size(px(20.))
+                        .font_weight(FontWeight::BOLD)
+                        .text_color(self.opts.palette.text.hsla())
+                        .child("Asetukset"),
+                ),
+            Screen::Main => div()
                 .flex()
                 .items_center()
                 .gap_3()
@@ -411,7 +450,7 @@ impl MetsavalApp {
                         .child("Metsävaluaatio"),
                 )
                 .text_color(self.opts.palette.muted.hsla())
-                .child(VERSION)
+                .child(VERSION),
         };
 
         div()
@@ -440,7 +479,7 @@ impl MetsavalApp {
                     } else {
                         "● API-avain puuttuu"
                     })
-                    .when(self.screen != Screen::Settings, |right| {
+                    .when(self.screen == Screen::Main, |right| {
                         right.child(icon_button(
                             "open-settings",
                             IconName::Settings,
@@ -705,6 +744,149 @@ impl MetsavalApp {
         settings::save_options(&self.opts);
     }
 
+    /// Sovelluksen laajuiset väriasetukset.
+    fn palette_page(&mut self, cx: &mut Context<Self>) -> AnyElement {
+        let mut page = div()
+            .flex()
+            .flex_col()
+            .gap_4()
+            .w_full()
+            .max_w(px(760.))
+            .mx_auto();
+
+        if let Some(error) = &self.error {
+            page = page.child(
+                div()
+                    .p_3()
+                    .bg(rgb(0x3a1818))
+                    .border_1()
+                    .border_color(rgb(0x963737))
+                    .rounded_md()
+                    .text_size(px(13.))
+                    .text_color(self.opts.palette.red.hsla())
+                    .child(error.clone()),
+            );
+        }
+
+        if let Some(notice) = &self.notice {
+            page = page.child(
+                div()
+                    .p_3()
+                    .bg(self.opts.palette.input_bg.hsla())
+                    .border_1()
+                    .border_color(self.opts.palette.border.hsla())
+                    .rounded_md()
+                    .text_size(px(13.))
+                    .text_color(self.opts.palette.green.hsla())
+                    .child(notice.clone()),
+            );
+        }
+
+        let bg_card = settings_card(
+            "Taustaväri",
+            "Pääväri taustalle",
+            div().flex().flex_col().gap_2().child(
+                Input::new(&self.opts_input.palette.bg).bg(self.opts.palette.input_bg.hsla()),
+            ),
+            &self.opts.palette,
+        );
+        let input_bg_card = settings_card(
+            "Kentän tausta",
+            "Väri tekstikenttien taustoille",
+            div().flex().flex_col().gap_2().child(
+                Input::new(&self.opts_input.palette.input_bg).bg(self.opts.palette.input_bg.hsla()),
+            ),
+            &self.opts.palette,
+        );
+        let border_card = settings_card(
+            "Reunat",
+            "Reunusten väri",
+            div().flex().flex_col().gap_2().child(
+                Input::new(&self.opts_input.palette.input_bg).bg(self.opts.palette.input_bg.hsla()),
+            ),
+            &self.opts.palette,
+        );
+        let accent_card = settings_card(
+            "Aksenttiväri",
+            "Aksenttien väri",
+            div().flex().flex_col().gap_2().child(
+                Input::new(&self.opts_input.palette.input_bg).bg(self.opts.palette.input_bg.hsla()),
+            ),
+            &self.opts.palette,
+        );
+        let panel_card = settings_card(
+            "Paneelin väri",
+            "Paneelin väri",
+            div().flex().flex_col().gap_2().child(
+                Input::new(&self.opts_input.palette.input_bg).bg(self.opts.palette.input_bg.hsla()),
+            ),
+            &self.opts.palette,
+        );
+        let text_card = settings_card(
+            "Tekstin väri",
+            "Pääväri tekstille",
+            div().flex().flex_col().gap_2().child(
+                Input::new(&self.opts_input.palette.input_bg).bg(self.opts.palette.input_bg.hsla()),
+            ),
+            &self.opts.palette,
+        );
+        let muted_card = settings_card(
+            "Tumma väri",
+            "Himmennetyn tekstin väri",
+            div().flex().flex_col().gap_2().child(
+                Input::new(&self.opts_input.palette.input_bg).bg(self.opts.palette.input_bg.hsla()),
+            ),
+            &self.opts.palette,
+        );
+        let green_card = settings_card(
+            "Vihreä",
+            "Vihreän väri",
+            div().flex().flex_col().gap_2().child(
+                Input::new(&self.opts_input.palette.input_bg).bg(self.opts.palette.input_bg.hsla()),
+            ),
+            &self.opts.palette,
+        );
+        let red_card = settings_card(
+            "Punainen",
+            "Punaisen väri",
+            div().flex().flex_col().gap_2().child(
+                Input::new(&self.opts_input.palette.input_bg).bg(self.opts.palette.input_bg.hsla()),
+            ),
+            &self.opts.palette,
+        );
+        let amber_card = settings_card(
+            "Oranssi",
+            "Oranssin väri",
+            div().flex().flex_col().gap_2().child(
+                Input::new(&self.opts_input.palette.input_bg).bg(self.opts.palette.input_bg.hsla()),
+            ),
+            &self.opts.palette,
+        );
+
+        div()
+            .id("settings-scroll")
+            .flex()
+            .flex_col()
+            .flex_1()
+            .min_h(px(0.))
+            .overflow_y_scroll()
+            .bg(self.opts.palette.bg.hsla())
+            .p_5()
+            .child(
+                page.child(bg_card)
+                    .child(input_bg_card)
+                    .child(border_card)
+                    .child(accent_card)
+                    .child(panel_card)
+                    .child(text_card)
+                    .child(muted_card)
+                    .child(green_card)
+                    .child(red_card)
+                    .child(amber_card),
+            )
+            .into_any_element()
+    }
+
     /// Sovelluksen laajuiset asetukset. Uudet asetukset voi lisätä omiksi
     /// korteikseen tänne.
     fn settings_page(&mut self, cx: &mut Context<Self>) -> AnyElement {
@@ -799,6 +981,18 @@ impl MetsavalApp {
             &self.opts.palette,
         ));
 
+        let palette_screen_card = div().flex().flex_col().rounded_lg().child(secondary_button(
+            "palette-settings",
+            "Väripaletin Asetukset",
+            true,
+            cx.listener(|this, _, _, cx| {
+                this.screen = Screen::Palette;
+                cx.notify();
+            }),
+            self.opts.palette.text.hsla(),
+            &self.opts.palette,
+        ));
+
         let empty_gpkg_cache_card = settings_card(
             "Tyhjennä GeoPackaget",
             format!(
@@ -867,6 +1061,7 @@ impl MetsavalApp {
             .child(
                 page.child(api_key_card)
                     .child(gpkg_age_card)
+                    .child(palette_screen_card)
                     .child(save_settings_card)
                     .child(empty_gpkg_cache_card)
                     .child(empty_municipalities_card),
@@ -1184,19 +1379,21 @@ impl Render for MetsavalApp {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let header = self.header(cx);
 
-        let body = if self.screen == Screen::Settings {
-            self.settings_page(cx)
-        } else {
-            let sidebar = self.sidebar(cx);
-            let content = self.content(cx);
+        let body = match self.screen {
+            Screen::Settings => self.settings_page(cx),
+            Screen::Palette => self.palette_page(cx),
+            Screen::Main => {
+                let sidebar = self.sidebar(cx);
+                let content = self.content(cx);
 
-            div()
-                .flex()
-                .flex_1()
-                .min_h(px(0.))
-                .child(sidebar)
-                .child(content)
-                .into_any_element()
+                div()
+                    .flex()
+                    .flex_1()
+                    .min_h(px(0.))
+                    .child(sidebar)
+                    .child(content)
+                    .into_any_element()
+            }
         };
 
         div()

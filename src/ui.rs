@@ -1,7 +1,8 @@
 //! Yhteiset värit ja pienet uudelleenkäytettävät UI-palaset.
 
+use gpui_kit::component::input::InputState;
 use gpui_kit::{
-    AnyElement, App, ClickEvent, FontWeight, Hsla, IntoElement, SharedString, Window,
+    AnyElement, App, ClickEvent, Entity, FontWeight, Hsla, IntoElement, SharedString, Window,
     component::{Icon, IconName},
     div,
     prelude::*,
@@ -10,7 +11,7 @@ use gpui_kit::{
 use serde::{Deserialize, Serialize};
 
 #[derive(Deserialize, Serialize, Clone)]
-pub struct Color(String);
+pub struct Color(pub String);
 
 impl Color {
     pub fn from_str(from: &str) -> Self {
@@ -72,6 +73,29 @@ impl Default for Palette {
             accent: Color::from_str("#4F7CFF"),
         }
     }
+}
+
+/// pub bg: Entity<InputState>,
+/// pub input_bg: Entity<InputState>,
+/// pub border: Entity<InputState>,
+/// pub accent: Entity<InputState>,
+/// pub panel: Entity<InputState>,
+/// pub text: Entity<InputState>,
+/// pub muted: Entity<InputState>,
+/// pub green: Entity<InputState>,
+/// pub red: Entity<InputState>,
+/// pub amber: Entity<InputState>,
+pub struct PaletteInput {
+    pub bg: Entity<InputState>,
+    pub input_bg: Entity<InputState>,
+    pub border: Entity<InputState>,
+    pub accent: Entity<InputState>,
+    pub panel: Entity<InputState>,
+    pub text: Entity<InputState>,
+    pub muted: Entity<InputState>,
+    pub green: Entity<InputState>,
+    pub red: Entity<InputState>,
+    pub amber: Entity<InputState>,
 }
 
 pub fn section_title(title: impl Into<SharedString>, palette: &Palette) -> AnyElement {

@@ -58,5 +58,15 @@
     "file": null,
     "line": null,
     "done": true
+  },
+  {
+    "title": "värikortti",
+    "content": "tee erillinen funktio värien muokkauskorteille, ne voi olla yksinkertaisempia / parempia",
+    "time": 1798040310,
+    "priority": 1,
+    "tag": null,
+    "file": null,
+    "line": null,
+    "done": false
   }
 ]
