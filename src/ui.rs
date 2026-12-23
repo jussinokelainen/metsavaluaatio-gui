@@ -11,23 +11,29 @@ use gpui_kit::{
 use serde::{Deserialize, Serialize};
 
 #[derive(Deserialize, Serialize, Clone)]
-pub struct Color(pub String);
+pub struct Color {
+    pub s: String,
+    pub value: u32,
+}
 
 impl Color {
     pub fn from_str(from: &str) -> Self {
-        Color { 0: from.to_owned() }
+        Color {
+            s: from.to_owned(),
+            value: Self::to_u32(from),
+        }
     }
 
     /// Tries to parse the color string into an u32, returns 0xffffff if it fails
-    fn to_u32(&self) -> u32 {
-        if self.0.len() == 6 {
-            if let Ok(num) = u32::from_str_radix(&self.0, 16) {
+    fn to_u32(from: &str) -> u32 {
+        if from.len() == 6 {
+            if let Ok(num) = u32::from_str_radix(from, 16) {
                 num
             } else {
                 0xffffff
             }
-        } else if self.0.len() == 7 {
-            if let Some(tmp) = self.0.strip_prefix("#")
+        } else if from.len() == 7 {
+            if let Some(tmp) = from.strip_prefix("#")
                 && let Ok(num) = u32::from_str_radix(&tmp, 16)
             {
                 num
@@ -40,7 +46,7 @@ impl Color {
     }
 
     pub fn hsla(&self) -> Hsla {
-        rgb(self.to_u32()).into()
+        rgb(self.value).into()
     }
 }
 
@@ -79,16 +85,6 @@ impl Default for Palette {
     }
 }
 
-/// pub bg: Entity<InputState>,
-/// pub input_bg: Entity<InputState>,
-/// pub border: Entity<InputState>,
-/// pub accent: Entity<InputState>,
-/// pub panel: Entity<InputState>,
-/// pub text: Entity<InputState>,
-/// pub muted: Entity<InputState>,
-/// pub green: Entity<InputState>,
-/// pub red: Entity<InputState>,
-/// pub amber: Entity<InputState>,
 pub struct PaletteInput {
     pub bg: Entity<InputState>,
     pub input_bg: Entity<InputState>,

@@ -79,21 +79,21 @@ impl GlobalOptionsInput {
             cx.new(|cx| InputState::new(window, cx).default_value(opts.gpkg_age_days.to_string()));
 
         let palette_input = PaletteInput {
-            bg: cx.new(|cx| InputState::new(window, cx).default_value(&opts.palette.bg.0)),
-            accent: cx.new(|cx| InputState::new(window, cx).default_value(&opts.palette.accent.0)),
-            panel: cx.new(|cx| InputState::new(window, cx).default_value(&opts.palette.panel.0)),
-            amber: cx.new(|cx| InputState::new(window, cx).default_value(&opts.palette.amber.0)),
+            bg: cx.new(|cx| InputState::new(window, cx).default_value(&opts.palette.bg.s)),
+            accent: cx.new(|cx| InputState::new(window, cx).default_value(&opts.palette.accent.s)),
+            panel: cx.new(|cx| InputState::new(window, cx).default_value(&opts.palette.panel.s)),
+            amber: cx.new(|cx| InputState::new(window, cx).default_value(&opts.palette.amber.s)),
             input_bg: cx
-                .new(|cx| InputState::new(window, cx).default_value(&opts.palette.input_bg.0)),
-            border: cx.new(|cx| InputState::new(window, cx).default_value(&opts.palette.border.0)),
-            green: cx.new(|cx| InputState::new(window, cx).default_value(&opts.palette.green.0)),
-            text: cx.new(|cx| InputState::new(window, cx).default_value(&opts.palette.text.0)),
-            muted: cx.new(|cx| InputState::new(window, cx).default_value(&opts.palette.muted.0)),
-            red: cx.new(|cx| InputState::new(window, cx).default_value(&opts.palette.red.0)),
+                .new(|cx| InputState::new(window, cx).default_value(&opts.palette.input_bg.s)),
+            border: cx.new(|cx| InputState::new(window, cx).default_value(&opts.palette.border.s)),
+            green: cx.new(|cx| InputState::new(window, cx).default_value(&opts.palette.green.s)),
+            text: cx.new(|cx| InputState::new(window, cx).default_value(&opts.palette.text.s)),
+            muted: cx.new(|cx| InputState::new(window, cx).default_value(&opts.palette.muted.s)),
+            red: cx.new(|cx| InputState::new(window, cx).default_value(&opts.palette.red.s)),
             error_bg: cx
-                .new(|cx| InputState::new(window, cx).default_value(&opts.palette.error_bg.0)),
+                .new(|cx| InputState::new(window, cx).default_value(&opts.palette.error_bg.s)),
             error_border: cx
-                .new(|cx| InputState::new(window, cx).default_value(&opts.palette.error_border.0)),
+                .new(|cx| InputState::new(window, cx).default_value(&opts.palette.error_border.s)),
         };
         Self {
             api_key: api_key_input,
