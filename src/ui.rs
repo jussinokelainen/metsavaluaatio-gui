@@ -359,7 +359,6 @@ pub fn stat_card(
 pub fn palette_card(title: &'static str, picker: ColorPicker, palette: &Palette) -> AnyElement {
     div()
         .flex()
-        .flex_col()
         .gap_3()
         .p_4()
         .bg(palette.panel.hsla())
@@ -367,7 +366,7 @@ pub fn palette_card(title: &'static str, picker: ColorPicker, palette: &Palette)
         .border_color(palette.border.hsla())
         .rounded_lg()
         .child(section_title(title, palette))
-        .child(div().flex().flex_col().gap_2().child(picker))
+        .child(picker.ml_auto())
         .into_any_element()
 }
 

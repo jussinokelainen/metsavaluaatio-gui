@@ -810,9 +810,11 @@ impl MetsavalApp {
             );
         }
 
-        let new_picker = |entity: &Entity<ColorPickerState>| -> ColorPicker {
-            ColorPicker::new(entity).bg(self.opts.palette.input_bg.hsla())
-        };
+        // Saattaa olla turha nyt kun tällä ei enää oo taustaväriä, mutta jos
+        // tulevaisuudessa haluaa muuttaa kaikkien värivalitsimien asetuksia
+        // nii se onnistuu tästä hyvin
+        let new_picker =
+            |entity: &Entity<ColorPickerState>| -> ColorPicker { ColorPicker::new(entity) };
 
         let bg_card = palette_card(
             "Taustaväri",
@@ -877,7 +879,7 @@ impl MetsavalApp {
         );
 
         div()
-            .id("settings-scroll")
+            .id("palette-settings-scroll")
             .flex()
             .flex_col()
             .flex_1()
@@ -886,7 +888,10 @@ impl MetsavalApp {
             .bg(self.opts.palette.bg.hsla())
             .p_5()
             .child(
-                page.child(bg_card)
+                page.flex()
+                    .flex_wrap()
+                    .gap_4()
+                    .child(bg_card)
                     .child(input_bg_card)
                     .child(border_card)
                     .child(accent_card)
