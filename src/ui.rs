@@ -1,7 +1,7 @@
 //! Yhteiset värit ja pienet uudelleenkäytettävät UI-palaset.
 
 use gpui_kit::component::Colorize;
-use gpui_kit::component::color_picker::ColorPickerState;
+use gpui_kit::component::color_picker::{ColorPicker, ColorPickerState};
 use gpui_kit::{
     AnyElement, App, ClickEvent, Entity, FontWeight, Hsla, IntoElement, SharedString, Window,
     component::{Icon, IconName},
@@ -356,7 +356,7 @@ pub fn stat_card(
 }
 
 /// Paletin muokkaussivun kortti yksittäiselle värille
-pub fn palette_card(title: &'static str, body: impl IntoElement, palette: &Palette) -> AnyElement {
+pub fn palette_card(title: &'static str, picker: ColorPicker, palette: &Palette) -> AnyElement {
     div()
         .flex()
         .flex_col()
@@ -367,7 +367,7 @@ pub fn palette_card(title: &'static str, body: impl IntoElement, palette: &Palet
         .border_color(palette.border.hsla())
         .rounded_lg()
         .child(section_title(title, palette))
-        .child(body)
+        .child(div().flex().flex_col().gap_2().child(picker))
         .into_any_element()
 }
 
