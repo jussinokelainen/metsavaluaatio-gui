@@ -88,5 +88,15 @@
     "file": null,
     "line": null,
     "done": true
+  },
+  {
+    "title": "palettisivu",
+    "content": "palettisivusta vois tehdä paremman näköisen, ainaki 2 per rivi ois hyvä jos tilaa riittää",
+    "time": 1798113212,
+    "priority": 10,
+    "tag": null,
+    "file": null,
+    "line": null,
+    "done": false
   }
 ]
