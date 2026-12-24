@@ -1,5 +1,7 @@
 use chrono::{Local, SubsecRound};
 use color_eyre::{Result, eyre::eyre};
+use metsaval_core::consts::{Cutting, Species};
+use std::cmp::Ordering;
 use std::os::unix::fs::MetadataExt;
 use std::path::PathBuf;
 use std::sync::mpsc::Sender;
@@ -242,6 +244,66 @@ pub fn fmt_pct(value: Option<f64>) -> String {
         Some(v) => format!("{} %", fmt_fi(v, 1)),
         None => String::from("-"),
     }
+}
+
+pub fn cmp_species(a: Species, b: Species) -> Ordering {
+    if a == b {
+        return Ordering::Equal;
+    }
+    match a {
+        Species::Kuusi => Ordering::Greater,
+        Species::Manty => {
+            if b == Species::Kuusi {
+                Ordering::Less
+            } else {
+                Ordering::Greater
+            }
+        }
+        Species::Koivu => {
+            if b == Species::Kuusi || b == Species::Manty {
+                Ordering::Less
+            } else {
+                Ordering::Greater
+            }
+        }
+        Species::Muu => Ordering::Less,
+    }
+}
+
+pub fn cmp_cutting(a: Option<Cutting>, b: Option<Cutting>) -> Ordering {
+    let Some(b) = b else {
+        return Ordering::Greater;
+    };
+
+    let Some(a) = a else {
+        return Ordering::Less;
+    };
+    if a == b {
+        return Ordering::Equal;
+    }
+    match a {
+        Cutting::Ensiharvennus => Ordering::Greater,
+        Cutting::Harvennus => {
+            if b == Cutting::Ensiharvennus {
+                Ordering::Less
+            } else {
+                Ordering::Greater
+            }
+        }
+        Cutting::Uudistus => Ordering::Less,
+    }
+}
+
+pub fn cmp_opt(a: Option<f64>, b: Option<f64>) -> Ordering {
+    let Some(b) = b else {
+        return Ordering::Greater;
+    };
+
+    let Some(a) = a else {
+        return Ordering::Less;
+    };
+
+    a.total_cmp(&b)
 }
 
 #[cfg(test)]

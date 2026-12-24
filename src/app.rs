@@ -10,6 +10,7 @@ use gpui_kit::{
 use serde::{Deserialize, Serialize};
 
 use std::collections::HashMap;
+use std::fmt::Display;
 use std::ops::Range;
 use std::path::PathBuf;
 use std::sync::mpsc::{self, Receiver};
@@ -17,6 +18,7 @@ use std::time::Duration;
 
 use crate::form::{RunForm, prepare_run};
 use crate::pipeline::{self, RunOptions, Valuation, run_worker};
+use crate::tables::{SpeciesSorting, StandSorting};
 use crate::ui::{
     Palette, PaletteInput, field_label, icon_button, muted_text, palette_card, primary_button,
     secondary_button, section_title, settings_card, small_button, stat_card, tab_button,
@@ -123,6 +125,8 @@ pub struct MetsavalApp {
     pub log_scroll: ScrollHandle,
     pub tab: Tab,
     pub exported: Vec<PathBuf>,
+    pub stand_sorting: StandSorting,
+    pub species_sorting: SpeciesSorting,
 
     // Taustatyön kanavat
     pub log_rx: Option<Receiver<String>>,
@@ -172,6 +176,8 @@ impl MetsavalApp {
             logs: Vec::new(),
             log_scroll: ScrollHandle::new(),
             tab: Tab::Stands,
+            stand_sorting: StandSorting::Stand,
+            species_sorting: SpeciesSorting::Stand,
             exported: Vec::new(),
             log_rx: None,
             done_rx: None,
@@ -1261,7 +1267,24 @@ impl MetsavalApp {
             .into_any_element()
     }
 
-    fn tabs_row(&self, cx: &mut Context<Self>) -> AnyElement {
+    fn get_sorting(&self) -> Box<dyn Display> {
+        match self.tab {
+            Tab::Stands => Box::new(self.stand_sorting),
+            Tab::Species => Box::new(self.species_sorting),
+            Tab::Log => Box::new(""),
+        }
+    }
+
+    fn cycle_sorting(&mut self) {
+        match self.tab {
+            Tab::Stands => self.stand_sorting.next(),
+            Tab::Species => self.species_sorting.next(),
+            Tab::Log => {}
+        }
+    }
+
+    fn tabs_row(&mut self, cx: &mut Context<Self>) -> AnyElement {
+        let this = cx.entity();
         div()
             .flex()
             .items_center()
@@ -1298,10 +1321,13 @@ impl MetsavalApp {
             ))
             .child(div().flex_1())
             .child(small_button(
-                "open-mymaps-result",
-                "Avaa Google My Maps",
-                |_, _, _| {
-                    metsaval_core::maps::open_browser("https://www.google.com/mymaps");
+                "cycle-sorting",
+                format!("Järjestys: {}", self.get_sorting()),
+                move |_, _, cx| {
+                    this.update(cx, |this, cx| {
+                        this.cycle_sorting();
+                        cx.notify();
+                    });
                 },
                 &self.opts.palette,
             ))
@@ -1353,9 +1379,14 @@ impl MetsavalApp {
         }
 
         let rows = cx.processor(move |this, range: Range<usize>, _, _| {
-            let Some(valuation) = this.result.as_ref() else {
+            let Some(valuation) = this.result.as_mut() else {
                 return Vec::new();
             };
+
+            valuation
+                .stand_values
+                .sort_unstable_by(|a, b| this.stand_sorting.sorting(a, b));
+
             range
                 .filter_map(|index| {
                     valuation
@@ -1375,7 +1406,7 @@ impl MetsavalApp {
         )
     }
 
-    fn species_table(&self, cx: &mut Context<Self>) -> AnyElement {
+    fn species_table(&mut self, cx: &mut Context<Self>) -> AnyElement {
         let count = self
             .result
             .as_ref()
@@ -1387,9 +1418,12 @@ impl MetsavalApp {
         }
 
         let rows = cx.processor(move |this, range: Range<usize>, _, _| {
-            let Some(valuation) = this.result.as_ref() else {
+            let Some(valuation) = this.result.as_mut() else {
                 return Vec::new();
             };
+            valuation
+                .species_summary
+                .sort_unstable_by(|a, b| this.species_sorting.sorting(a, b));
             range
                 .filter_map(|index| {
                     valuation
