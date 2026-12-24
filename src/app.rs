@@ -1,8 +1,8 @@
 use color_eyre::Result;
 use gpui_kit::base::ColorPickerState;
-use gpui_kit::component::IconName;
 use gpui_kit::component::color_picker::ColorPicker;
 use gpui_kit::component::input::{Input, InputContentType, InputState};
+use gpui_kit::component::{IconName, ThemeToken};
 use gpui_kit::{
     AnyElement, App, AppContext, Context, Entity, FontWeight, IntoElement, Render, ScrollHandle,
     Window, div, prelude::*, px, rgb,
@@ -133,8 +133,26 @@ pub struct MetsavalApp {
 impl MetsavalApp {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let mut opts = settings::load_options();
-        gpui_kit::component::Theme::global_mut(cx).colors.caret = opts.palette.text.hsla();
-        gpui_kit::component::Theme::global_mut(cx).colors.foreground = opts.palette.muted.hsla();
+
+        let theme = gpui_kit::component::Theme::global_mut(cx);
+        theme.border = opts.palette.border.hsla();
+        theme.popover_foreground = opts.palette.text.hsla();
+
+        theme.colors.background = opts.palette.input_bg.hsla();
+        theme.colors.caret = opts.palette.text.hsla();
+        theme.colors.foreground = opts.palette.text.hsla();
+        theme.colors.input = opts.palette.border.hsla();
+        theme.colors.popover = opts.palette.bg.hsla();
+        theme.colors.ring = opts.palette.border.hsla();
+        theme.colors.tab = opts.palette.bg.hsla();
+        theme.colors.tab_active = opts.palette.input_bg.hsla();
+        theme.colors.tab_active_foreground = opts.palette.text.hsla();
+        theme.colors.tab_foreground = opts.palette.text.hsla();
+
+        theme.tokens.background = ThemeToken::from(opts.palette.input_bg.hsla());
+        theme.tokens.border = ThemeToken::from(opts.palette.border.hsla());
+        theme.tokens.popover = ThemeToken::from(opts.palette.bg.hsla());
+        theme.tokens.tab_bar_segmented = ThemeToken::from(opts.palette.panel.hsla());
 
         if opts.api_key.is_none() {
             opts.api_key = Some(settings::load_cli_api_key().unwrap_or_default());
