@@ -134,26 +134,6 @@ impl MetsavalApp {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let mut opts = settings::load_options();
 
-        let theme = gpui_kit::component::Theme::global_mut(cx);
-        theme.border = opts.palette.border.hsla();
-        theme.popover_foreground = opts.palette.text.hsla();
-
-        theme.colors.background = opts.palette.input_bg.hsla();
-        theme.colors.caret = opts.palette.text.hsla();
-        theme.colors.foreground = opts.palette.text.hsla();
-        theme.colors.input = opts.palette.border.hsla();
-        theme.colors.popover = opts.palette.bg.hsla();
-        theme.colors.ring = opts.palette.border.hsla();
-        theme.colors.tab = opts.palette.bg.hsla();
-        theme.colors.tab_active = opts.palette.input_bg.hsla();
-        theme.colors.tab_active_foreground = opts.palette.text.hsla();
-        theme.colors.tab_foreground = opts.palette.text.hsla();
-
-        theme.tokens.background = ThemeToken::from(opts.palette.input_bg.hsla());
-        theme.tokens.border = ThemeToken::from(opts.palette.border.hsla());
-        theme.tokens.popover = ThemeToken::from(opts.palette.bg.hsla());
-        theme.tokens.tab_bar_segmented = ThemeToken::from(opts.palette.panel.hsla());
-
         if opts.api_key.is_none() {
             opts.api_key = Some(settings::load_cli_api_key().unwrap_or_default());
             settings::save_options(&opts);
@@ -198,6 +178,8 @@ impl MetsavalApp {
             export_rx: None,
         };
 
+        app.set_global_theme(cx);
+
         // Luo cache hakemiston jos sitä ei ole olemassa
         let _ = util::create_cache_dir();
 
@@ -209,6 +191,30 @@ impl MetsavalApp {
 
         app.start_background_poller(cx);
         app
+    }
+
+    /// Asettaa gpui_kit kirjaston teeman tarvittavat kentät
+    /// samaan kuin ohjelman self.opts.palette
+    fn set_global_theme(&self, cx: &mut Context<Self>) {
+        let theme = gpui_kit::component::Theme::global_mut(cx);
+        theme.border = self.opts.palette.border.hsla();
+        theme.popover_foreground = self.opts.palette.text.hsla();
+
+        theme.colors.background = self.opts.palette.input_bg.hsla();
+        theme.colors.caret = self.opts.palette.text.hsla();
+        theme.colors.foreground = self.opts.palette.text.hsla();
+        theme.colors.input = self.opts.palette.border.hsla();
+        theme.colors.popover = self.opts.palette.bg.hsla();
+        theme.colors.ring = self.opts.palette.border.hsla();
+        theme.colors.tab = self.opts.palette.bg.hsla();
+        theme.colors.tab_active = self.opts.palette.input_bg.hsla();
+        theme.colors.tab_active_foreground = self.opts.palette.text.hsla();
+        theme.colors.tab_foreground = self.opts.palette.text.hsla();
+
+        theme.tokens.background = ThemeToken::from(self.opts.palette.input_bg.hsla());
+        theme.tokens.border = ThemeToken::from(self.opts.palette.border.hsla());
+        theme.tokens.popover = ThemeToken::from(self.opts.palette.bg.hsla());
+        theme.tokens.tab_bar_segmented = ThemeToken::from(self.opts.palette.panel.hsla());
     }
 
     /// Taustasäikeiden kanavia pollataan säännöllisesti GPUI:n
@@ -760,9 +766,10 @@ impl MetsavalApp {
             .into_any_element()
     }
 
-    fn set_all_opts(&mut self, new_opts: GlobalOptions) {
+    fn set_all_opts(&mut self, cx: &mut Context<Self>, new_opts: GlobalOptions) {
         self.opts = new_opts;
         settings::save_options(&self.opts);
+        self.set_global_theme(cx);
     }
 
     /// Sovelluksen laajuiset väriasetukset.
@@ -986,11 +993,14 @@ impl MetsavalApp {
                 };
 
                 if this.error.is_none() {
-                    this.set_all_opts(GlobalOptions {
-                        api_key: Some(key),
-                        gpkg_age_days: new_age,
-                        palette: new_palette,
-                    });
+                    this.set_all_opts(
+                        cx,
+                        GlobalOptions {
+                            api_key: Some(key),
+                            gpkg_age_days: new_age,
+                            palette: new_palette,
+                        },
+                    );
                     this.notice = Some("Asetukset tallennettu!".to_string());
                     this.error = None
                 }
