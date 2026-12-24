@@ -31,6 +31,12 @@ brew install --cask metsavaluaatio-gui
 ```
 HUOM! Asennus poistaa Metsavaluaatio.app tiedostosta com.apple.quarantine attribuutin.
 
+#### Releases
+
+[Releases](https://github.com/jussinokelainen/metsavaluaatio-gui/releases) 
+osiosta löytyy valmiit binäärit x86-64 linuxille sekä arm64 macOS:lle (macOS binääri
+on sama kuin homebrewilla asentaessa)
+
 #### Cargo
 
 ```bash
