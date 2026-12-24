@@ -97,6 +97,36 @@
     "tag": null,
     "file": null,
     "line": null,
+    "done": true
+  },
+  {
+    "title": "teemat",
+    "content": "lisää tallennettavat teemat joita voi ladata ja lisätä, ehkä erillinen json tiedosto jokaiselle käyttäjän tekemälle teemalle tai jotain",
+    "time": 1798122077,
+    "priority": 10,
+    "tag": null,
+    "file": null,
+    "line": null,
+    "done": false
+  },
+  {
+    "title": "filtterit",
+    "content": "lisää filtterit puulajin, kuvion ja hakkuuehdotusten mukaan",
+    "time": 1798123561,
+    "priority": 15,
+    "tag": null,
+    "file": null,
+    "line": null,
+    "done": false
+  },
+  {
+    "title": "sorttaus",
+    "content": "lisää sorttaus iän, pinta-alan, runkoluvun, tilavuuden, tulojen, menojen ja neton mukaan",
+    "time": 1798125866,
+    "priority": 13,
+    "tag": null,
+    "file": null,
+    "line": null,
     "done": false
   }
 ]

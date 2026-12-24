@@ -17,7 +17,7 @@ struct VersionString {
 pub fn check_update() -> Option<(String, String)> {
     let latest_str = get_latest_version()?;
     let latest = version_compare::Version::from(&latest_str.name);
-    let current = version_compare::Version::from(&VERSION);
+    let current = version_compare::Version::from(VERSION);
 
     if let Some(latest) = latest
         && let Some(current) = current

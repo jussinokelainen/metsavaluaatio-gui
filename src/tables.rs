@@ -208,7 +208,7 @@ pub fn table(
                                 column_cell(column)
                                     .text_size(px(11.))
                                     .font_weight(FontWeight::SEMIBOLD)
-                                    .text_color(palette.muted.hsla())
+                                    .text_color(palette.text.hsla())
                                     .child(column.title)
                             })),
                     )

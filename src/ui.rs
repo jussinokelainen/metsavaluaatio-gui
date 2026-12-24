@@ -44,7 +44,7 @@ impl Color {
             }
         } else if from.len() == 7 {
             if let Some(tmp) = from.strip_prefix("#")
-                && let Ok(num) = u32::from_str_radix(&tmp, 16)
+                && let Ok(num) = u32::from_str_radix(tmp, 16)
             {
                 Ok(num)
             } else {
