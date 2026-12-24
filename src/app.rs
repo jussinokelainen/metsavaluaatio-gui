@@ -1,5 +1,6 @@
 use color_eyre::Result;
 use gpui_kit::component::IconName;
+use gpui_kit::component::color_picker::ColorPicker;
 use gpui_kit::component::input::{Input, InputContentType, InputState};
 use gpui_kit::{
     AnyElement, App, AppContext, Context, Entity, FontWeight, IntoElement, Render, ScrollHandle,
@@ -78,21 +79,18 @@ impl GlobalOptionsInput {
             cx.new(|cx| InputState::new(window, cx).default_value(opts.gpkg_age_days.to_string()));
 
         let palette_input = PaletteInput {
-            bg: cx.new(|cx| InputState::new(window, cx).default_value(&opts.palette.bg.s)),
-            accent: cx.new(|cx| InputState::new(window, cx).default_value(&opts.palette.accent.s)),
-            panel: cx.new(|cx| InputState::new(window, cx).default_value(&opts.palette.panel.s)),
-            amber: cx.new(|cx| InputState::new(window, cx).default_value(&opts.palette.amber.s)),
-            input_bg: cx
-                .new(|cx| InputState::new(window, cx).default_value(&opts.palette.input_bg.s)),
-            border: cx.new(|cx| InputState::new(window, cx).default_value(&opts.palette.border.s)),
-            green: cx.new(|cx| InputState::new(window, cx).default_value(&opts.palette.green.s)),
-            text: cx.new(|cx| InputState::new(window, cx).default_value(&opts.palette.text.s)),
-            muted: cx.new(|cx| InputState::new(window, cx).default_value(&opts.palette.muted.s)),
-            red: cx.new(|cx| InputState::new(window, cx).default_value(&opts.palette.red.s)),
-            error_bg: cx
-                .new(|cx| InputState::new(window, cx).default_value(&opts.palette.error_bg.s)),
-            error_border: cx
-                .new(|cx| InputState::new(window, cx).default_value(&opts.palette.error_border.s)),
+            bg: opts.palette.bg.color_picker_state(cx, window),
+            accent: opts.palette.accent.color_picker_state(cx, window),
+            panel: opts.palette.panel.color_picker_state(cx, window),
+            amber: opts.palette.amber.color_picker_state(cx, window),
+            input_bg: opts.palette.input_bg.color_picker_state(cx, window),
+            border: opts.palette.border.color_picker_state(cx, window),
+            green: opts.palette.green.color_picker_state(cx, window),
+            text: opts.palette.text.color_picker_state(cx, window),
+            muted: opts.palette.muted.color_picker_state(cx, window),
+            red: opts.palette.red.color_picker_state(cx, window),
+            error_bg: opts.palette.error_bg.color_picker_state(cx, window),
+            error_border: opts.palette.error_border.color_picker_state(cx, window),
         };
         Self {
             api_key: api_key_input,
@@ -789,70 +787,106 @@ impl MetsavalApp {
         let bg_card = palette_card(
             "Taustaväri",
             div().flex().flex_col().gap_2().child(
-                Input::new(&self.opts_input.palette.bg).bg(self.opts.palette.input_bg.hsla()),
+                ColorPicker::new(&self.opts_input.palette.bg).bg(self.opts.palette.input_bg.hsla()),
             ),
             &self.opts.palette,
         );
         let input_bg_card = palette_card(
             "Kentän tausta",
             div().flex().flex_col().gap_2().child(
-                Input::new(&self.opts_input.palette.input_bg).bg(self.opts.palette.input_bg.hsla()),
+                ColorPicker::new(&self.opts_input.palette.input_bg).bg(self
+                    .opts
+                    .palette
+                    .input_bg
+                    .hsla()),
             ),
             &self.opts.palette,
         );
         let border_card = palette_card(
             "Reunat",
             div().flex().flex_col().gap_2().child(
-                Input::new(&self.opts_input.palette.border).bg(self.opts.palette.input_bg.hsla()),
+                ColorPicker::new(&self.opts_input.palette.border).bg(self
+                    .opts
+                    .palette
+                    .input_bg
+                    .hsla()),
             ),
             &self.opts.palette,
         );
         let accent_card = palette_card(
             "Aksenttiväri",
             div().flex().flex_col().gap_2().child(
-                Input::new(&self.opts_input.palette.accent).bg(self.opts.palette.input_bg.hsla()),
+                ColorPicker::new(&self.opts_input.palette.accent).bg(self
+                    .opts
+                    .palette
+                    .input_bg
+                    .hsla()),
             ),
             &self.opts.palette,
         );
         let panel_card = palette_card(
             "Paneelin väri",
             div().flex().flex_col().gap_2().child(
-                Input::new(&self.opts_input.palette.panel).bg(self.opts.palette.input_bg.hsla()),
+                ColorPicker::new(&self.opts_input.palette.panel).bg(self
+                    .opts
+                    .palette
+                    .input_bg
+                    .hsla()),
             ),
             &self.opts.palette,
         );
         let text_card = palette_card(
             "Tekstin väri",
             div().flex().flex_col().gap_2().child(
-                Input::new(&self.opts_input.palette.text).bg(self.opts.palette.input_bg.hsla()),
+                ColorPicker::new(&self.opts_input.palette.text).bg(self
+                    .opts
+                    .palette
+                    .input_bg
+                    .hsla()),
             ),
             &self.opts.palette,
         );
         let muted_card = palette_card(
             "Tumma väri",
             div().flex().flex_col().gap_2().child(
-                Input::new(&self.opts_input.palette.muted).bg(self.opts.palette.input_bg.hsla()),
+                ColorPicker::new(&self.opts_input.palette.muted).bg(self
+                    .opts
+                    .palette
+                    .input_bg
+                    .hsla()),
             ),
             &self.opts.palette,
         );
         let green_card = palette_card(
             "Vihreä",
             div().flex().flex_col().gap_2().child(
-                Input::new(&self.opts_input.palette.green).bg(self.opts.palette.input_bg.hsla()),
+                ColorPicker::new(&self.opts_input.palette.green).bg(self
+                    .opts
+                    .palette
+                    .input_bg
+                    .hsla()),
             ),
             &self.opts.palette,
         );
         let red_card = palette_card(
             "Punainen",
             div().flex().flex_col().gap_2().child(
-                Input::new(&self.opts_input.palette.red).bg(self.opts.palette.input_bg.hsla()),
+                ColorPicker::new(&self.opts_input.palette.red).bg(self
+                    .opts
+                    .palette
+                    .input_bg
+                    .hsla()),
             ),
             &self.opts.palette,
         );
         let amber_card = palette_card(
             "Oranssi",
             div().flex().flex_col().gap_2().child(
-                Input::new(&self.opts_input.palette.amber).bg(self.opts.palette.input_bg.hsla()),
+                ColorPicker::new(&self.opts_input.palette.amber).bg(self
+                    .opts
+                    .palette
+                    .input_bg
+                    .hsla()),
             ),
             &self.opts.palette,
         );
@@ -860,14 +894,18 @@ impl MetsavalApp {
         let error_bg_card = palette_card(
             "Virheen tausta",
             div().flex().flex_col().gap_2().child(
-                Input::new(&self.opts_input.palette.error_bg).bg(self.opts.palette.input_bg.hsla()),
+                ColorPicker::new(&self.opts_input.palette.error_bg).bg(self
+                    .opts
+                    .palette
+                    .input_bg
+                    .hsla()),
             ),
             &self.opts.palette,
         );
         let error_border_card = palette_card(
             "Virheen ulkoreuna",
             div().flex().flex_col().gap_2().child(
-                Input::new(&self.opts_input.palette.error_border).bg(self
+                ColorPicker::new(&self.opts_input.palette.error_border).bg(self
                     .opts
                     .palette
                     .input_bg

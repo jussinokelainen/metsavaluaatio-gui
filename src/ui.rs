@@ -1,6 +1,7 @@
 //! Yhteiset värit ja pienet uudelleenkäytettävät UI-palaset.
 
-use gpui_kit::component::input::InputState;
+use gpui_kit::component::Colorize;
+use gpui_kit::component::color_picker::ColorPickerState;
 use gpui_kit::{
     AnyElement, App, ClickEvent, Entity, FontWeight, Hsla, IntoElement, SharedString, Window,
     component::{Icon, IconName},
@@ -57,6 +58,14 @@ impl Color {
     pub fn hsla(&self) -> Hsla {
         rgb(self.value).into()
     }
+
+    pub fn color_picker_state(
+        &self,
+        cx: &mut Context<MetsavalApp>,
+        window: &mut Window,
+    ) -> Entity<ColorPickerState> {
+        cx.new(|cx| ColorPickerState::new(window, cx).default_value(self.hsla()))
+    }
 }
 
 #[derive(Deserialize, Serialize, Clone)]
@@ -77,19 +86,26 @@ pub struct Palette {
 
 impl Palette {
     pub fn from_input(input: &PaletteInput, cx: &mut Context<MetsavalApp>) -> Result<Self, String> {
+        let read_hex = |input: &Entity<ColorPickerState>| -> String {
+            match input.read(cx).value() {
+                None => String::new(),
+                Some(hsla) => hsla.to_hex(),
+            }
+        };
+
         Ok(Palette {
-            bg: Color::from_str(&input.bg.read(cx).value())?,
-            input_bg: Color::from_str(&input.input_bg.read(cx).value())?,
-            panel: Color::from_str(&input.panel.read(cx).value())?,
-            border: Color::from_str(&input.border.read(cx).value())?,
-            text: Color::from_str(&input.text.read(cx).value())?,
-            accent: Color::from_str(&input.accent.read(cx).value())?,
-            amber: Color::from_str(&input.amber.read(cx).value())?,
-            green: Color::from_str(&input.green.read(cx).value())?,
-            red: Color::from_str(&input.red.read(cx).value())?,
-            muted: Color::from_str(&input.muted.read(cx).value())?,
-            error_bg: Color::from_str(&input.error_bg.read(cx).value())?,
-            error_border: Color::from_str(&input.error_border.read(cx).value())?,
+            bg: Color::from_str(&read_hex(&input.bg))?,
+            input_bg: Color::from_str(&read_hex(&input.input_bg))?,
+            panel: Color::from_str(&read_hex(&input.panel))?,
+            border: Color::from_str(&read_hex(&input.border))?,
+            text: Color::from_str(&read_hex(&input.text))?,
+            accent: Color::from_str(&read_hex(&input.accent))?,
+            amber: Color::from_str(&read_hex(&input.amber))?,
+            green: Color::from_str(&read_hex(&input.green))?,
+            red: Color::from_str(&read_hex(&input.red))?,
+            muted: Color::from_str(&read_hex(&input.muted))?,
+            error_bg: Color::from_str(&read_hex(&input.error_bg))?,
+            error_border: Color::from_str(&read_hex(&input.error_border))?,
         })
     }
 }
@@ -114,18 +130,18 @@ impl Default for Palette {
 }
 
 pub struct PaletteInput {
-    pub bg: Entity<InputState>,
-    pub input_bg: Entity<InputState>,
-    pub border: Entity<InputState>,
-    pub accent: Entity<InputState>,
-    pub panel: Entity<InputState>,
-    pub text: Entity<InputState>,
-    pub muted: Entity<InputState>,
-    pub green: Entity<InputState>,
-    pub red: Entity<InputState>,
-    pub amber: Entity<InputState>,
-    pub error_bg: Entity<InputState>,
-    pub error_border: Entity<InputState>,
+    pub bg: Entity<ColorPickerState>,
+    pub input_bg: Entity<ColorPickerState>,
+    pub border: Entity<ColorPickerState>,
+    pub accent: Entity<ColorPickerState>,
+    pub panel: Entity<ColorPickerState>,
+    pub text: Entity<ColorPickerState>,
+    pub muted: Entity<ColorPickerState>,
+    pub green: Entity<ColorPickerState>,
+    pub red: Entity<ColorPickerState>,
+    pub amber: Entity<ColorPickerState>,
+    pub error_bg: Entity<ColorPickerState>,
+    pub error_border: Entity<ColorPickerState>,
 }
 
 pub fn section_title(title: impl Into<SharedString>, palette: &Palette) -> AnyElement {
