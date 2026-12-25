@@ -18,7 +18,7 @@ use std::time::Duration;
 
 use crate::form::{RunForm, prepare_run};
 use crate::pipeline::{self, RunOptions, Valuation, run_worker};
-use crate::tables::{SpeciesSorting, StandSorting};
+use crate::tables::Sorting;
 use crate::ui::{
     Palette, PaletteInput, field_label, icon_button, muted_text, palette_card, primary_button,
     secondary_button, section_title, settings_card, small_button, stat_card, tab_button,
@@ -125,8 +125,7 @@ pub struct MetsavalApp {
     pub log_scroll: ScrollHandle,
     pub tab: Tab,
     pub exported: Vec<PathBuf>,
-    pub stand_sorting: StandSorting,
-    pub species_sorting: SpeciesSorting,
+    pub sorting: Sorting,
 
     // Taustatyön kanavat
     pub log_rx: Option<Receiver<String>>,
@@ -176,8 +175,7 @@ impl MetsavalApp {
             logs: Vec::new(),
             log_scroll: ScrollHandle::new(),
             tab: Tab::Stands,
-            stand_sorting: StandSorting::Stand,
-            species_sorting: SpeciesSorting::Stand,
+            sorting: Sorting::default(),
             exported: Vec::new(),
             log_rx: None,
             done_rx: None,
@@ -1269,16 +1267,16 @@ impl MetsavalApp {
 
     fn get_sorting(&self) -> Box<dyn Display> {
         match self.tab {
-            Tab::Stands => Box::new(self.stand_sorting),
-            Tab::Species => Box::new(self.species_sorting),
+            Tab::Stands => Box::new(self.sorting.stand),
+            Tab::Species => Box::new(self.sorting.species),
             Tab::Log => Box::new(""),
         }
     }
 
     fn cycle_sorting(&mut self) {
         match self.tab {
-            Tab::Stands => self.stand_sorting.next(),
-            Tab::Species => self.species_sorting.next(),
+            Tab::Stands => self.sorting.stand.next(),
+            Tab::Species => self.sorting.species.next(),
             Tab::Log => {}
         }
     }
@@ -1385,7 +1383,7 @@ impl MetsavalApp {
 
             valuation
                 .stand_values
-                .sort_unstable_by(|a, b| this.stand_sorting.sorting(a, b));
+                .sort_unstable_by(|a, b| this.sorting.stand.sorting(a, b));
 
             range
                 .filter_map(|index| {
@@ -1423,7 +1421,7 @@ impl MetsavalApp {
             };
             valuation
                 .species_summary
-                .sort_unstable_by(|a, b| this.species_sorting.sorting(a, b));
+                .sort_unstable_by(|a, b| this.sorting.species.sorting(a, b));
             range
                 .filter_map(|index| {
                     valuation

@@ -19,6 +19,20 @@ use crate::util;
 
 const ROW_HEIGHT: f32 = 26.0;
 
+pub struct Sorting {
+    pub stand: StandSorting,
+    pub species: SpeciesSorting,
+}
+
+impl Sorting {
+    pub fn default() -> Self {
+        Self {
+            stand: StandSorting::Stand,
+            species: SpeciesSorting::Stand,
+        }
+    }
+}
+
 #[derive(Clone, Copy)]
 pub enum StandSorting {
     Stand,
