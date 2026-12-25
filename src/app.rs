@@ -124,6 +124,7 @@ pub struct MetsavalApp {
     pub logs: Vec<String>,
     pub log_scroll: ScrollHandle,
     pub tab: Tab,
+    pub sidebar_open: bool,
     pub exported: Vec<PathBuf>,
     pub sorting: Sorting,
 
@@ -175,8 +176,9 @@ impl MetsavalApp {
             logs: Vec::new(),
             log_scroll: ScrollHandle::new(),
             tab: Tab::Stands,
-            sorting: Sorting::default(),
+            sidebar_open: true,
             exported: Vec::new(),
+            sorting: Sorting::default(),
             log_rx: None,
             done_rx: None,
             export_rx: None,
@@ -526,28 +528,66 @@ impl MetsavalApp {
     }
 
     fn sidebar(&mut self, cx: &mut Context<Self>) -> AnyElement {
-        let form = self.form(cx);
+        if self.sidebar_open {
+            let form = self.form(cx);
 
+            div()
+                .flex()
+                .flex_col()
+                .h_full()
+                .w(px(360.))
+                .flex_shrink_0()
+                .bg(self.opts.palette.panel.hsla())
+                .border_r_1()
+                .border_color(self.opts.palette.border.hsla())
+                .child(self.sidebar_toggle(cx))
+                .child(
+                    div()
+                        .id("sidebar-scroll")
+                        .flex()
+                        .flex_col()
+                        .flex_1()
+                        .min_h(px(0.))
+                        .overflow_y_scroll()
+                        .p_4()
+                        .child(form),
+                )
+                .into_any_element()
+        } else {
+            div()
+                .flex()
+                .flex_col()
+                .h_full()
+                .w(px(56.))
+                .flex_shrink_0()
+                .bg(self.opts.palette.panel.hsla())
+                .border_r_1()
+                .border_color(self.opts.palette.border.hsla())
+                .child(self.sidebar_toggle(cx))
+                .into_any_element()
+        }
+    }
+
+    fn sidebar_toggle(&mut self, cx: &mut Context<Self>) -> AnyElement {
+        let icon = match self.sidebar_open {
+            true => IconName::PanelLeftClose,
+            false => IconName::PanelLeftOpen,
+        };
         div()
             .flex()
             .flex_col()
-            .h_full()
-            .w(px(360.))
-            .flex_shrink_0()
+            .ml_auto()
+            .p_3()
             .bg(self.opts.palette.panel.hsla())
-            .border_r_1()
-            .border_color(self.opts.palette.border.hsla())
-            .child(
-                div()
-                    .id("sidebar-scroll")
-                    .flex()
-                    .flex_col()
-                    .flex_1()
-                    .min_h(px(0.))
-                    .overflow_y_scroll()
-                    .p_4()
-                    .child(form),
-            )
+            .child(icon_button(
+                "sidebar-toggle",
+                icon,
+                cx.listener(|this, _, _, cx| {
+                    this.sidebar_open = !this.sidebar_open;
+                    cx.notify();
+                }),
+                &self.opts.palette,
+            ))
             .into_any_element()
     }
 
