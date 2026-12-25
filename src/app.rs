@@ -1,6 +1,6 @@
 use color_eyre::Result;
-use gpui_kit::base::ColorPickerState;
 use gpui_kit::base::input::InputEvent;
+use gpui_kit::base::{ColorPickerState, Popup};
 use gpui_kit::component::color_picker::ColorPicker;
 use gpui_kit::component::input::{Input, InputContentType, InputState};
 use gpui_kit::component::{IconName, ThemeToken};
@@ -8,6 +8,7 @@ use gpui_kit::{
     AnyElement, App, AppContext, Context, Entity, FontWeight, IntoElement, Render, ScrollHandle,
     Subscription, Window, div, prelude::*, px, rgb,
 };
+use metsaval_core::model::StandValue;
 use serde::{Deserialize, Serialize};
 
 use std::collections::HashMap;
@@ -104,6 +105,24 @@ impl GlobalOptionsInput {
     }
 }
 
+// SIIRRÄ TÄÄ STRUCTI MUUALLE
+#[derive(Clone)]
+pub struct Filters {
+    pub open: bool,
+    pub stands: Vec<Option<i64>>,
+    pub stands_input: Entity<InputState>,
+}
+
+impl Filters {
+    pub fn new(window: &mut Window, cx: &mut Context<MetsavalApp>) -> Self {
+        Self {
+            open: false,
+            stands: Vec::new(),
+            stands_input: cx.new(|cx| InputState::new(window, cx).placeholder("kuviot")),
+        }
+    }
+}
+
 pub struct MetsavalApp {
     // Asetukset
     pub screen: Screen,
@@ -128,6 +147,7 @@ pub struct MetsavalApp {
     pub sidebar_open: bool,
     pub exported: Vec<PathBuf>,
     pub sorting: Sorting,
+    pub filters: Filters,
 
     // Taustatyön kanavat
     pub log_rx: Option<Receiver<String>>,
@@ -194,6 +214,7 @@ impl MetsavalApp {
             done_rx: None,
             export_rx: None,
             _subscriptions: vec![property_subscription],
+            filters: Filters::new(window, cx),
         };
 
         app.set_global_theme(cx);
@@ -1333,6 +1354,67 @@ impl MetsavalApp {
         }
     }
 
+    fn parse_filters_stands(&self, cx: &mut Context<Self>) -> Vec<Option<i64>> {
+        let values = self.filters.stands_input.read(cx).value().to_string();
+        let vec: Vec<i64> = values
+            .split(",")
+            .into_iter()
+            .filter_map(|s| s.trim().parse::<i64>().ok())
+            .collect();
+        vec.into_iter().map(|s| Some(s)).collect()
+    }
+
+    fn update_filter_state(&mut self, cx: &mut Context<Self>) {
+        self.filters = Filters {
+            open: !self.filters.open,
+            stands: self.parse_filters_stands(cx),
+            ..self.filters.clone()
+        }
+    }
+
+    fn filter_popup_content(&mut self) -> AnyElement {
+        div()
+            .text_color(self.opts.palette.text.hsla())
+            .child(
+                div()
+                    .text_color(self.opts.palette.text.hsla())
+                    .child("Kuviot pilkulla erotettuina")
+                    .child(Input::new(&self.filters.stands_input)),
+            )
+            .into_any_element()
+    }
+
+    fn filter_popup(&mut self, cx: &mut Context<Self>) -> Popup {
+        let this = cx.entity();
+        Popup::new(
+            "filters-popup",
+            small_button(
+                "cycle-sorting",
+                "Rajaa hakua",
+                move |_, _, cx| {
+                    this.update(cx, |this, cx| {
+                        this.update_filter_state(cx);
+                        cx.notify();
+                    });
+                },
+                &self.opts.palette,
+            ),
+        )
+        .when(self.filters.open, |this| {
+            this.content(
+                div()
+                    .w_64()
+                    .p_2()
+                    .text_xs()
+                    .bg(self.opts.palette.panel.hsla())
+                    .rounded_md()
+                    .border_1()
+                    .border_color(self.opts.palette.border.hsla())
+                    .child(self.filter_popup_content()),
+            )
+        })
+    }
+
     fn tabs_row(&mut self, cx: &mut Context<Self>) -> AnyElement {
         let this = cx.entity();
         div()
@@ -1381,6 +1463,7 @@ impl MetsavalApp {
                 },
                 &self.opts.palette,
             ))
+            .child(self.filter_popup(cx))
             .into_any_element()
     }
 
@@ -1437,10 +1520,20 @@ impl MetsavalApp {
                 .stand_values
                 .sort_unstable_by(|a, b| this.sorting.stand.sorting(a, b));
 
+            let filtered: Vec<StandValue> = if this.filters.stands.is_empty() {
+                valuation.stand_values.clone()
+            } else {
+                valuation
+                    .stand_values
+                    .clone()
+                    .into_iter()
+                    .filter(|stand| this.filters.stands.contains(&stand.standnumber))
+                    .collect()
+            };
+
             range
                 .filter_map(|index| {
-                    valuation
-                        .stand_values
+                    filtered
                         .get(index)
                         .map(|value| tables::stand_row(index, value, &this.opts.palette))
                 })
