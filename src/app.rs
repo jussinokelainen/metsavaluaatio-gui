@@ -8,8 +8,8 @@ use gpui_kit::{
     AnyElement, App, AppContext, Context, Entity, FontWeight, IntoElement, Render, ScrollHandle,
     Subscription, Window, div, prelude::*, px, rgb,
 };
-use metsaval_core::consts::Cutting;
-use metsaval_core::model::StandValue;
+use metsaval_core::consts::{Cutting, Species};
+use metsaval_core::model::{SpeciesSummary, StandValue};
 use serde::{Deserialize, Serialize};
 
 use std::collections::HashMap;
@@ -114,19 +114,26 @@ pub struct CuttingFilters {
     muu: bool,
 }
 
+#[derive(Clone)]
+pub struct WoodSpeciesFilter {
+    kuusi: bool,
+    manty: bool,
+    koivu: bool,
+    muu: bool,
+}
+
 // SIIRRÄ TÄÄ STRUCTI MUUALLE
 #[derive(Clone)]
-pub struct Filters {
-    pub open: bool,
+pub struct SpeciesFilters {
     pub stands: Vec<Option<i64>>,
     pub stands_input: Entity<InputState>,
     pub cutting: CuttingFilters,
+    pub species: WoodSpeciesFilter,
 }
 
-impl Filters {
+impl SpeciesFilters {
     pub fn new(window: &mut Window, cx: &mut Context<MetsavalApp>) -> Self {
         Self {
-            open: false,
             stands: Vec::new(),
             stands_input: cx.new(|cx| InputState::new(window, cx).placeholder("kuviot")),
             cutting: CuttingFilters {
@@ -135,6 +142,52 @@ impl Filters {
                 uudistus: false,
                 muu: false,
             },
+            species: WoodSpeciesFilter {
+                kuusi: false,
+                manty: false,
+                koivu: false,
+                muu: false,
+            },
+        }
+    }
+}
+
+// SIIRRÄ TÄÄ STRUCTI MUUALLE
+#[derive(Clone)]
+pub struct StandFilters {
+    pub stands: Vec<Option<i64>>,
+    pub stands_input: Entity<InputState>,
+    pub cutting: CuttingFilters,
+}
+
+impl StandFilters {
+    pub fn new(window: &mut Window, cx: &mut Context<MetsavalApp>) -> Self {
+        Self {
+            stands: Vec::new(),
+            stands_input: cx.new(|cx| InputState::new(window, cx).placeholder("kuviot")),
+            cutting: CuttingFilters {
+                harvennus: false,
+                ensiharvennus: false,
+                uudistus: false,
+                muu: false,
+            },
+        }
+    }
+}
+
+#[derive(Clone)]
+pub struct Filters {
+    pub open: bool,
+    pub stand: StandFilters,
+    pub species: SpeciesFilters,
+}
+
+impl Filters {
+    pub fn new(window: &mut Window, cx: &mut Context<MetsavalApp>) -> Self {
+        Self {
+            open: false,
+            stand: StandFilters::new(window, cx),
+            species: SpeciesFilters::new(window, cx),
         }
     }
 }
@@ -1370,10 +1423,10 @@ impl MetsavalApp {
         }
     }
 
-    /// Luo Vec<Option<i64>> filttereiden stand inputista jota voidaan
+    /// Luo Vec<Option<i64>> stand filttereiden stand inputista jota voidaan
     /// käyttää arvioimaan mitkä kuviot näytetään
-    fn parse_filters_stands(&self, cx: &mut Context<Self>) -> Vec<Option<i64>> {
-        let values = self.filters.stands_input.read(cx).value().to_string();
+    fn parse_filters_stands_stands(&self, cx: &mut Context<Self>) -> Vec<Option<i64>> {
+        let values = self.filters.stand.stands_input.read(cx).value().to_string();
         let vec: Vec<i64> = values
             .split(",")
             .into_iter()
@@ -1382,17 +1435,33 @@ impl MetsavalApp {
         vec.into_iter().map(|s| Some(s)).collect()
     }
 
-    /// Päivittää filttereiden arvot ja joko sulkee tai avaa filttereiden
-    /// pop-upin
-    fn update_filter_state(&mut self, cx: &mut Context<Self>) {
-        self.filters = Filters {
-            open: !self.filters.open,
-            stands: self.parse_filters_stands(cx),
-            ..self.filters.clone()
-        }
+    /// Luo Vec<Option<i64>> species filttereiden stand inputista jota voidaan
+    /// käyttää arvioimaan mitkä kuviot näytetään
+    fn parse_filters_stands_species(&self, cx: &mut Context<Self>) -> Vec<Option<i64>> {
+        let values = self
+            .filters
+            .species
+            .stands_input
+            .read(cx)
+            .value()
+            .to_string();
+        let vec: Vec<i64> = values
+            .split(",")
+            .into_iter()
+            .filter_map(|s| s.trim().parse::<i64>().ok())
+            .collect();
+        vec.into_iter().map(|s| Some(s)).collect()
     }
 
-    fn cutting_filter(
+    /// Päivittää filtteröitävien kuvioiden arvot ja joko sulkee
+    /// tai avaa filters popupin
+    fn update_filter_state(&mut self, cx: &mut Context<Self>) {
+        self.filters.open = !self.filters.open;
+        self.filters.stand.stands = self.parse_filters_stands_stands(cx);
+        self.filters.species.stands = self.parse_filters_stands_species(cx);
+    }
+
+    fn checkbox_filter(
         &self,
         id: &str,
         name: &str,
@@ -1432,7 +1501,7 @@ impl MetsavalApp {
             .child(name.to_owned())
     }
 
-    fn filter_popup_content(&mut self, cx: &mut Context<Self>) -> AnyElement {
+    fn filter_popup_species_content(&mut self, cx: &mut Context<Self>) -> AnyElement {
         let this = cx.entity();
 
         div()
@@ -1443,37 +1512,128 @@ impl MetsavalApp {
             .child(
                 div()
                     .child("Kuviot pilkulla erotettuina")
-                    .child(Input::new(&self.filters.stands_input)),
+                    .child(Input::new(&self.filters.species.stands_input)),
             )
             .child(
                 div()
                     .child("Hakkuuehdotukset")
-                    .child(self.cutting_filter(
+                    .child(self.checkbox_filter(
+                        "species-cutting-harvennus",
+                        "Harvennus",
+                        self.filters.species.cutting.harvennus,
+                        |this, checked| this.filters.species.cutting.harvennus = checked,
+                        cx,
+                    ))
+                    .child(self.checkbox_filter(
+                        "species-cutting-ensiharvennus",
+                        "Ensiharvennus",
+                        self.filters.species.cutting.ensiharvennus,
+                        |this, checked| this.filters.species.cutting.ensiharvennus = checked,
+                        cx,
+                    ))
+                    .child(self.checkbox_filter(
+                        "species-cutting-uudistus",
+                        "Uudistus",
+                        self.filters.species.cutting.uudistus,
+                        |this, checked| this.filters.species.cutting.uudistus = checked,
+                        cx,
+                    ))
+                    .child(self.checkbox_filter(
+                        "species-cutting-muu",
+                        "Muu",
+                        self.filters.species.cutting.muu,
+                        |this, checked| this.filters.species.cutting.muu = checked,
+                        cx,
+                    )),
+            )
+            .child(
+                div()
+                    .child("Puulajit")
+                    .child(self.checkbox_filter(
+                        "species-species-kuusi",
+                        "Kuusi",
+                        self.filters.species.species.kuusi,
+                        |this, checked| this.filters.species.species.kuusi = checked,
+                        cx,
+                    ))
+                    .child(self.checkbox_filter(
+                        "species-species-manty",
+                        "Mänty",
+                        self.filters.species.species.manty,
+                        |this, checked| this.filters.species.species.manty = checked,
+                        cx,
+                    ))
+                    .child(self.checkbox_filter(
+                        "species-species-koivu",
+                        "Koivu",
+                        self.filters.species.species.koivu,
+                        |this, checked| this.filters.species.species.koivu = checked,
+                        cx,
+                    ))
+                    .child(self.checkbox_filter(
+                        "species-species-muu",
+                        "Muu",
+                        self.filters.species.species.muu,
+                        |this, checked| this.filters.species.species.muu = checked,
+                        cx,
+                    )),
+            )
+            .child(small_button(
+                "species-filters-ok",
+                "Ok",
+                move |_, _, cx| {
+                    this.update(cx, |this, cx| {
+                        this.update_filter_state(cx);
+                        cx.notify();
+                    });
+                },
+                &self.opts.palette,
+            ))
+            .into_any_element()
+    }
+
+    fn filter_popup_stand_content(&mut self, cx: &mut Context<Self>) -> AnyElement {
+        let this = cx.entity();
+
+        div()
+            .flex()
+            .flex_col()
+            .gap_3()
+            .text_color(self.opts.palette.text.hsla())
+            .child(
+                div()
+                    .child("Kuviot pilkulla erotettuina")
+                    .child(Input::new(&self.filters.stand.stands_input)),
+            )
+            .child(
+                div()
+                    .child("Hakkuuehdotukset")
+                    .child(self.checkbox_filter(
                         "cutting-harvennus",
                         "Harvennus",
-                        self.filters.cutting.harvennus,
-                        |this, checked| this.filters.cutting.harvennus = checked,
+                        self.filters.stand.cutting.harvennus,
+                        |this, checked| this.filters.stand.cutting.harvennus = checked,
                         cx,
                     ))
-                    .child(self.cutting_filter(
+                    .child(self.checkbox_filter(
                         "cutting-ensiharvennus",
                         "Ensiharvennus",
-                        self.filters.cutting.ensiharvennus,
-                        |this, checked| this.filters.cutting.ensiharvennus = checked,
+                        self.filters.stand.cutting.ensiharvennus,
+                        |this, checked| this.filters.stand.cutting.ensiharvennus = checked,
                         cx,
                     ))
-                    .child(self.cutting_filter(
+                    .child(self.checkbox_filter(
                         "cutting-uudistus",
                         "Uudistus",
-                        self.filters.cutting.uudistus,
-                        |this, checked| this.filters.cutting.uudistus = checked,
+                        self.filters.stand.cutting.uudistus,
+                        |this, checked| this.filters.stand.cutting.uudistus = checked,
                         cx,
                     ))
-                    .child(self.cutting_filter(
+                    .child(self.checkbox_filter(
                         "cutting-muu",
                         "Muu",
-                        self.filters.cutting.muu,
-                        |this, checked| this.filters.cutting.muu = checked,
+                        self.filters.stand.cutting.muu,
+                        |this, checked| this.filters.stand.cutting.muu = checked,
                         cx,
                     )),
             )
@@ -1489,6 +1649,14 @@ impl MetsavalApp {
                 &self.opts.palette,
             ))
             .into_any_element()
+    }
+
+    fn filter_popup_content(&mut self, cx: &mut Context<Self>) -> AnyElement {
+        match self.tab {
+            Tab::Stands => self.filter_popup_stand_content(cx),
+            Tab::Species => self.filter_popup_species_content(cx),
+            Tab::Log => div().into_any_element(),
+        }
     }
 
     fn filter_popup(&mut self, cx: &mut Context<Self>) -> Popup {
@@ -1607,7 +1775,7 @@ impl MetsavalApp {
             .into_any_element()
     }
 
-    fn apply_stand_filters(filters: &Filters, input: &[StandValue]) -> Vec<StandValue> {
+    fn apply_stand_filters(filters: &StandFilters, input: &[StandValue]) -> Vec<StandValue> {
         let mut output = if filters.stands.is_empty() {
             input.to_owned()
         } else {
@@ -1663,7 +1831,8 @@ impl MetsavalApp {
                 .stand_values
                 .sort_unstable_by(|a, b| this.sorting.stand.sorting(a, b));
 
-            let filtered = MetsavalApp::apply_stand_filters(&this.filters, &valuation.stand_values);
+            let filtered =
+                MetsavalApp::apply_stand_filters(&this.filters.stand, &valuation.stand_values);
 
             range
                 .filter_map(|index| {
@@ -1681,6 +1850,66 @@ impl MetsavalApp {
             rows,
             &self.opts.palette,
         )
+    }
+
+    fn apply_species_filters(
+        filters: &SpeciesFilters,
+        input: &[SpeciesSummary],
+    ) -> Vec<SpeciesSummary> {
+        let mut output = if filters.stands.is_empty() {
+            input.to_owned()
+        } else {
+            input
+                .into_iter()
+                .filter(|stand| filters.stands.contains(&stand.standnumber))
+                .cloned()
+                .collect()
+        };
+
+        let included_cuttings = [
+            (filters.cutting.harvennus, Some(Cutting::Harvennus)),
+            (filters.cutting.ensiharvennus, Some(Cutting::Ensiharvennus)),
+            (filters.cutting.uudistus, Some(Cutting::Uudistus)),
+            (filters.cutting.muu, None),
+        ]
+        .into_iter()
+        .filter(|(enabled, _)| {
+            !filters.cutting.harvennus
+                && !filters.cutting.ensiharvennus
+                && !filters.cutting.uudistus
+                && !filters.cutting.muu
+                || *enabled
+        })
+        .map(|(_, cutting)| cutting)
+        .collect::<Vec<_>>();
+        output = output
+            .into_iter()
+            .filter(|s| included_cuttings.contains(&s.cutting))
+            .collect();
+
+        let included_species = [
+            (filters.species.kuusi, Species::Kuusi),
+            (filters.species.manty, Species::Manty),
+            (filters.species.koivu, Species::Koivu),
+            (filters.species.muu, Species::Muu),
+        ]
+        .into_iter()
+        .filter(|(enabled, _)| {
+            !filters.species.kuusi
+                && !filters.species.manty
+                && !filters.species.koivu
+                && !filters.species.muu
+                || *enabled
+        })
+        .map(|(_, species)| species)
+        .collect::<Vec<_>>();
+
+        output = output
+            .into_iter()
+            .filter(|s| included_species.contains(&s.species))
+            .collect();
+
+        output
     }
 
     fn species_table(&mut self, cx: &mut Context<Self>) -> AnyElement {
@@ -1701,10 +1930,14 @@ impl MetsavalApp {
             valuation
                 .species_summary
                 .sort_unstable_by(|a, b| this.sorting.species.sorting(a, b));
+
+            let filtered = MetsavalApp::apply_species_filters(
+                &this.filters.species,
+                &valuation.species_summary,
+            );
             range
                 .filter_map(|index| {
-                    valuation
-                        .species_summary
+                    filtered
                         .get(index)
                         .map(|value| tables::species_row(index, value, &this.opts.palette))
                 })
