@@ -1,6 +1,6 @@
 use color_eyre::Result;
 use gpui_kit::base::input::InputEvent;
-use gpui_kit::base::{ColorPickerState, Popup};
+use gpui_kit::base::{Checkbox, CheckboxIndicator, CheckboxState, ColorPickerState, Popup};
 use gpui_kit::component::color_picker::ColorPicker;
 use gpui_kit::component::input::{Input, InputContentType, InputState};
 use gpui_kit::component::{IconName, ThemeToken};
@@ -8,6 +8,7 @@ use gpui_kit::{
     AnyElement, App, AppContext, Context, Entity, FontWeight, IntoElement, Render, ScrollHandle,
     Subscription, Window, div, prelude::*, px, rgb,
 };
+use metsaval_core::consts::Cutting;
 use metsaval_core::model::StandValue;
 use serde::{Deserialize, Serialize};
 
@@ -105,12 +106,21 @@ impl GlobalOptionsInput {
     }
 }
 
+#[derive(Clone)]
+pub struct CuttingFilters {
+    harvennus: bool,
+    ensiharvennus: bool,
+    uudistus: bool,
+    muu: bool,
+}
+
 // SIIRRÄ TÄÄ STRUCTI MUUALLE
 #[derive(Clone)]
 pub struct Filters {
     pub open: bool,
     pub stands: Vec<Option<i64>>,
     pub stands_input: Entity<InputState>,
+    pub cutting: CuttingFilters,
 }
 
 impl Filters {
@@ -119,6 +129,12 @@ impl Filters {
             open: false,
             stands: Vec::new(),
             stands_input: cx.new(|cx| InputState::new(window, cx).placeholder("kuviot")),
+            cutting: CuttingFilters {
+                harvennus: false,
+                ensiharvennus: false,
+                uudistus: false,
+                muu: false,
+            },
         }
     }
 }
@@ -1376,8 +1392,49 @@ impl MetsavalApp {
         }
     }
 
+    fn cutting_filter(
+        &self,
+        id: &str,
+        name: &str,
+        checked: bool,
+        on_change: impl Fn(&mut Self, bool) + 'static,
+        cx: &mut Context<Self>,
+    ) -> Checkbox {
+        let entity = cx.entity();
+
+        Checkbox::new(id.to_owned())
+            .checked(checked)
+            .on_change(move |state, _, _, cx| {
+                let checked = state == CheckboxState::Checked;
+
+                let _ = entity.update(cx, |this, cx| {
+                    on_change(this, checked);
+                    cx.notify();
+                });
+            })
+            .flex()
+            .items_center()
+            .gap_2()
+            .child(
+                CheckboxIndicator::new()
+                    .checked(checked)
+                    .bg(self.opts.palette.input_bg.hsla())
+                    .border_color(self.opts.palette.border.hsla())
+                    .border_1()
+                    .size_4()
+                    .border_1()
+                    .rounded_sm()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .when(checked, |this| this.child("✓")),
+            )
+            .child(name.to_owned())
+    }
+
     fn filter_popup_content(&mut self, cx: &mut Context<Self>) -> AnyElement {
         let this = cx.entity();
+
         div()
             .flex()
             .flex_col()
@@ -1385,9 +1442,40 @@ impl MetsavalApp {
             .text_color(self.opts.palette.text.hsla())
             .child(
                 div()
-                    .text_color(self.opts.palette.text.hsla())
                     .child("Kuviot pilkulla erotettuina")
                     .child(Input::new(&self.filters.stands_input)),
+            )
+            .child(
+                div()
+                    .child("Hakkuuehdotukset")
+                    .child(self.cutting_filter(
+                        "cutting-harvennus",
+                        "Harvennus",
+                        self.filters.cutting.harvennus,
+                        |this, checked| this.filters.cutting.harvennus = checked,
+                        cx,
+                    ))
+                    .child(self.cutting_filter(
+                        "cutting-ensiharvennus",
+                        "Ensiharvennus",
+                        self.filters.cutting.ensiharvennus,
+                        |this, checked| this.filters.cutting.ensiharvennus = checked,
+                        cx,
+                    ))
+                    .child(self.cutting_filter(
+                        "cutting-uudistus",
+                        "Uudistus",
+                        self.filters.cutting.uudistus,
+                        |this, checked| this.filters.cutting.uudistus = checked,
+                        cx,
+                    ))
+                    .child(self.cutting_filter(
+                        "cutting-muu",
+                        "Muu",
+                        self.filters.cutting.muu,
+                        |this, checked| this.filters.cutting.muu = checked,
+                        cx,
+                    )),
             )
             .child(small_button(
                 "filters-ok",
@@ -1519,6 +1607,42 @@ impl MetsavalApp {
             .into_any_element()
     }
 
+    fn apply_stand_filters(filters: &Filters, input: &[StandValue]) -> Vec<StandValue> {
+        let mut output = if filters.stands.is_empty() {
+            input.to_owned()
+        } else {
+            input
+                .into_iter()
+                .filter(|stand| filters.stands.contains(&stand.standnumber))
+                .cloned()
+                .collect()
+        };
+
+        let included_cuttings = [
+            (filters.cutting.harvennus, Some(Cutting::Harvennus)),
+            (filters.cutting.ensiharvennus, Some(Cutting::Ensiharvennus)),
+            (filters.cutting.uudistus, Some(Cutting::Uudistus)),
+            (filters.cutting.muu, None),
+        ]
+        .into_iter()
+        .filter(|(enabled, _)| {
+            !filters.cutting.harvennus
+                && !filters.cutting.ensiharvennus
+                && !filters.cutting.uudistus
+                && !filters.cutting.muu
+                || *enabled
+        })
+        .map(|(_, cutting)| cutting)
+        .collect::<Vec<_>>();
+
+        output = output
+            .into_iter()
+            .filter(|s| included_cuttings.contains(&s.cutting))
+            .collect();
+
+        output
+    }
+
     fn stands_table(&self, cx: &mut Context<Self>) -> AnyElement {
         let count = self
             .result
@@ -1539,16 +1663,7 @@ impl MetsavalApp {
                 .stand_values
                 .sort_unstable_by(|a, b| this.sorting.stand.sorting(a, b));
 
-            let filtered: Vec<StandValue> = if this.filters.stands.is_empty() {
-                valuation.stand_values.clone()
-            } else {
-                valuation
-                    .stand_values
-                    .clone()
-                    .into_iter()
-                    .filter(|stand| this.filters.stands.contains(&stand.standnumber))
-                    .collect()
-            };
+            let filtered = MetsavalApp::apply_stand_filters(&this.filters, &valuation.stand_values);
 
             range
                 .filter_map(|index| {
