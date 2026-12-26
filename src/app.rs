@@ -1,11 +1,12 @@
 use color_eyre::Result;
 use gpui_kit::base::ColorPickerState;
+use gpui_kit::base::input::InputEvent;
 use gpui_kit::component::color_picker::ColorPicker;
 use gpui_kit::component::input::{Input, InputContentType, InputState};
 use gpui_kit::component::{IconName, ThemeToken};
 use gpui_kit::{
     AnyElement, App, AppContext, Context, Entity, FontWeight, IntoElement, Render, ScrollHandle,
-    Window, div, prelude::*, px, rgb,
+    Subscription, Window, div, prelude::*, px, rgb,
 };
 use serde::{Deserialize, Serialize};
 
@@ -132,6 +133,8 @@ pub struct MetsavalApp {
     pub log_rx: Option<Receiver<String>>,
     pub done_rx: Option<Receiver<Result<Box<Valuation>, String>>>,
     pub export_rx: Option<Receiver<ExportMessage>>,
+
+    _subscriptions: Vec<Subscription>,
 }
 
 impl MetsavalApp {
@@ -160,12 +163,20 @@ impl MetsavalApp {
             Screen::Main
         };
 
+        let property_id =
+            cx.new(|cx| InputState::new(window, cx).placeholder("esim. 123-45-6-789"));
+        let property_subscription = cx.subscribe(&property_id, |this, _, event, cx| {
+            if let InputEvent::PressEnter { .. } = event {
+                this.start_run(cx);
+            }
+        });
+
         let app = Self {
             screen: initial_screen,
             municipalities: settings::load_municipalities(),
             opts,
             opts_input,
-            property_id: cx.new(|cx| InputState::new(window, cx).placeholder("esim. 123-45-6-789")),
+            property_id,
             municipality_input: cx.new(|cx| InputState::new(window, cx).placeholder("Kunnan nimi")),
             output_dir,
             running: false,
@@ -182,6 +193,7 @@ impl MetsavalApp {
             log_rx: None,
             done_rx: None,
             export_rx: None,
+            _subscriptions: vec![property_subscription],
         };
 
         app.set_global_theme(cx);

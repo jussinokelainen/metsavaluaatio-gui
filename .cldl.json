@@ -137,6 +137,16 @@
     "tag": null,
     "file": null,
     "line": null,
+    "done": true
+  },
+  {
+    "title": "refactor",
+    "content": "koodia vois refactoraa useampaan tiedostoon nii ei oo vaan yks iso tiedosto missä on kaikki impl funktiot yms",
+    "time": 1798233962,
+    "priority": 19,
+    "tag": null,
+    "file": null,
+    "line": null,
     "done": false
   }
 ]
