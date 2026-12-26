@@ -1354,6 +1354,8 @@ impl MetsavalApp {
         }
     }
 
+    /// Luo Vec<Option<i64>> filttereiden stand inputista jota voidaan
+    /// käyttää arvioimaan mitkä kuviot näytetään
     fn parse_filters_stands(&self, cx: &mut Context<Self>) -> Vec<Option<i64>> {
         let values = self.filters.stands_input.read(cx).value().to_string();
         let vec: Vec<i64> = values
@@ -1364,6 +1366,8 @@ impl MetsavalApp {
         vec.into_iter().map(|s| Some(s)).collect()
     }
 
+    /// Päivittää filttereiden arvot ja joko sulkee tai avaa filttereiden
+    /// pop-upin
     fn update_filter_state(&mut self, cx: &mut Context<Self>) {
         self.filters = Filters {
             open: !self.filters.open,
@@ -1372,8 +1376,12 @@ impl MetsavalApp {
         }
     }
 
-    fn filter_popup_content(&mut self) -> AnyElement {
+    fn filter_popup_content(&mut self, cx: &mut Context<Self>) -> AnyElement {
+        let this = cx.entity();
         div()
+            .flex()
+            .flex_col()
+            .gap_3()
             .text_color(self.opts.palette.text.hsla())
             .child(
                 div()
@@ -1381,6 +1389,17 @@ impl MetsavalApp {
                     .child("Kuviot pilkulla erotettuina")
                     .child(Input::new(&self.filters.stands_input)),
             )
+            .child(small_button(
+                "filters-ok",
+                "Ok",
+                move |_, _, cx| {
+                    this.update(cx, |this, cx| {
+                        this.update_filter_state(cx);
+                        cx.notify();
+                    });
+                },
+                &self.opts.palette,
+            ))
             .into_any_element()
     }
 
@@ -1410,7 +1429,7 @@ impl MetsavalApp {
                     .rounded_md()
                     .border_1()
                     .border_color(self.opts.palette.border.hsla())
-                    .child(self.filter_popup_content()),
+                    .child(self.filter_popup_content(cx)),
             )
         })
     }
