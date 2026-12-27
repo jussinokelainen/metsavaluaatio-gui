@@ -5,9 +5,11 @@
 //! kirjoitus ajetaan taustasäikeissä, jotta käyttöliittymä pysyy responsiivisena.
 
 mod app;
+mod filters;
 mod form;
 mod pipeline;
 mod settings;
+mod sorting;
 mod tables;
 mod ui;
 mod update;
