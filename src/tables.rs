@@ -61,7 +61,7 @@ impl StandSorting {
     pub fn sorting(&self, a: &StandValue, b: &StandValue) -> Ordering {
         match self {
             Self::Stand => a.standnumber.cmp(&b.standnumber),
-            Self::Cutting => util::cmp_cutting(a.cutting, b.cutting),
+            Self::Cutting => util::cmp_cutting(b.cutting, a.cutting),
             Self::StemCount => util::cmp_opt(b.stemcount, a.stemcount),
             Self::Area => util::cmp_opt(b.area, a.area),
             Self::GrowthPct => util::cmp_opt(b.growth_pct, a.growth_pct),
@@ -121,7 +121,7 @@ impl SpeciesSorting {
         match self {
             Self::Stand => a.standnumber.cmp(&b.standnumber),
             Self::Species => util::cmp_species(b.species, a.species),
-            Self::Cutting => util::cmp_cutting(a.cutting, b.cutting),
+            Self::Cutting => util::cmp_cutting(b.cutting, a.cutting),
             Self::Age => util::cmp_opt(b.age, a.age),
             Self::StemCount => b.stemcount.total_cmp(&a.stemcount),
             Self::Diameter => util::cmp_opt(b.meandiameter, a.meandiameter),
