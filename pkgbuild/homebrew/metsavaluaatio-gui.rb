@@ -1,6 +1,6 @@
 cask "metsavaluaatio-gui" do
-    version "0.5.3"
-    sha256 "4b06b7083a8a5ee6aa134c620ece193cc5379aefe4489870cf785a7dacb426c1"
+    version "0.6.0"
+    sha256 "bd639a1828f182918965bc3cc70b12c932398d2a56ea89a9b920e691c7b768b2"
 
     url "https://github.com/jussinokelainen/metsavaluaatio-gui/releases/download/#{version}/Metsavaluaatio-macos.app.zip"
 
