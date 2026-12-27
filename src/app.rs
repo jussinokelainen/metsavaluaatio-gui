@@ -6,7 +6,6 @@ use gpui_kit::{
     AnyElement, App, AppContext, Context, Entity, FontWeight, IntoElement, Render, ScrollHandle,
     Subscription, Window, div, prelude::*, px, rgb,
 };
-use serde::{Deserialize, Serialize};
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -16,13 +15,14 @@ use std::time::Duration;
 use crate::filters::Filters;
 use crate::form::{RunForm, prepare_run};
 use crate::pipeline::{self, RunOptions, Valuation, run_worker};
+use crate::settings::{self, GlobalOptionsInput};
 use crate::sorting::Sorting;
 use crate::ui::{
-    Palette, PaletteInput, field_label, icon_button, muted_text, primary_button, secondary_button,
-    section_title, small_button, stat_card, tab_button,
+    field_label, icon_button, muted_text, primary_button, secondary_button, section_title,
+    small_button, stat_card, tab_button,
 };
+use crate::update;
 use crate::{VERSION, util};
-use crate::{settings, update};
 
 /// Yläpalkin tilat.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -44,69 +44,12 @@ pub enum Screen {
     Palette,
 }
 
-#[derive(Deserialize, Serialize)]
-pub struct GlobalOptions {
-    pub api_key: Option<String>,
-    pub gpkg_age_days: i64,
-    pub palette: Palette,
-}
-
-impl Default for GlobalOptions {
-    fn default() -> Self {
-        Self {
-            api_key: None,
-            // 2 viikkoa
-            gpkg_age_days: 14,
-            palette: Palette::default(),
-        }
-    }
-}
-
-pub struct GlobalOptionsInput {
-    pub api_key: Entity<InputState>,
-    pub gpkg_age_days: Entity<InputState>,
-    pub palette: PaletteInput,
-}
-
-impl GlobalOptionsInput {
-    fn new(window: &mut Window, cx: &mut Context<MetsavalApp>, opts: &GlobalOptions) -> Self {
-        let api_key_input = cx.new(|cx| {
-            InputState::new(window, cx)
-                .default_value(opts.api_key.clone().unwrap_or_default())
-                .masked(true)
-        });
-
-        let gpkg_age_input =
-            cx.new(|cx| InputState::new(window, cx).default_value(opts.gpkg_age_days.to_string()));
-
-        let palette_input = PaletteInput {
-            bg: opts.palette.bg.color_picker_state(cx, window),
-            accent: opts.palette.accent.color_picker_state(cx, window),
-            panel: opts.palette.panel.color_picker_state(cx, window),
-            amber: opts.palette.amber.color_picker_state(cx, window),
-            input_bg: opts.palette.input_bg.color_picker_state(cx, window),
-            border: opts.palette.border.color_picker_state(cx, window),
-            green: opts.palette.green.color_picker_state(cx, window),
-            text: opts.palette.text.color_picker_state(cx, window),
-            muted: opts.palette.muted.color_picker_state(cx, window),
-            red: opts.palette.red.color_picker_state(cx, window),
-            error_bg: opts.palette.error_bg.color_picker_state(cx, window),
-            error_border: opts.palette.error_border.color_picker_state(cx, window),
-        };
-        Self {
-            api_key: api_key_input,
-            gpkg_age_days: gpkg_age_input,
-            palette: palette_input,
-        }
-    }
-}
-
 pub struct MetsavalApp {
     // Asetukset
     pub screen: Screen,
     pub municipalities: HashMap<String, String>,
-    pub opts: GlobalOptions,
-    pub opts_input: GlobalOptionsInput,
+    pub opts: settings::GlobalOptions,
+    pub opts_input: settings::GlobalOptionsInput,
 
     // Hakukanavan kentät
     pub property_id: Entity<InputState>,
