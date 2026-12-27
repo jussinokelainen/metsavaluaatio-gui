@@ -1429,10 +1429,9 @@ impl MetsavalApp {
         let values = self.filters.stand.stands_input.read(cx).value().to_string();
         let vec: Vec<i64> = values
             .split(",")
-            .into_iter()
             .filter_map(|s| s.trim().parse::<i64>().ok())
             .collect();
-        vec.into_iter().map(|s| Some(s)).collect()
+        vec.into_iter().map(Some).collect()
     }
 
     /// Luo Vec<Option<i64>> species filttereiden stand inputista jota voidaan
@@ -1447,10 +1446,9 @@ impl MetsavalApp {
             .to_string();
         let vec: Vec<i64> = values
             .split(",")
-            .into_iter()
             .filter_map(|s| s.trim().parse::<i64>().ok())
             .collect();
-        vec.into_iter().map(|s| Some(s)).collect()
+        vec.into_iter().map(Some).collect()
     }
 
     /// Päivittää filtteröitävien kuvioiden arvot ja joko sulkee
@@ -1476,7 +1474,7 @@ impl MetsavalApp {
             .on_change(move |state, _, _, cx| {
                 let checked = state == CheckboxState::Checked;
 
-                let _ = entity.update(cx, |this, cx| {
+                entity.update(cx, |this, cx| {
                     on_change(this, checked);
                     cx.notify();
                 });
@@ -1780,7 +1778,7 @@ impl MetsavalApp {
             input.to_owned()
         } else {
             input
-                .into_iter()
+                .iter()
                 .filter(|stand| filters.stands.contains(&stand.standnumber))
                 .cloned()
                 .collect()
@@ -1803,10 +1801,7 @@ impl MetsavalApp {
         .map(|(_, cutting)| cutting)
         .collect::<Vec<_>>();
 
-        output = output
-            .into_iter()
-            .filter(|s| included_cuttings.contains(&s.cutting))
-            .collect();
+        output.retain(|s| included_cuttings.contains(&s.cutting));
 
         output
     }
@@ -1860,7 +1855,7 @@ impl MetsavalApp {
             input.to_owned()
         } else {
             input
-                .into_iter()
+                .iter()
                 .filter(|stand| filters.stands.contains(&stand.standnumber))
                 .cloned()
                 .collect()
@@ -1882,10 +1877,7 @@ impl MetsavalApp {
         })
         .map(|(_, cutting)| cutting)
         .collect::<Vec<_>>();
-        output = output
-            .into_iter()
-            .filter(|s| included_cuttings.contains(&s.cutting))
-            .collect();
+        output.retain(|s| included_cuttings.contains(&s.cutting));
 
         let included_species = [
             (filters.species.kuusi, Species::Kuusi),
@@ -1904,10 +1896,7 @@ impl MetsavalApp {
         .map(|(_, species)| species)
         .collect::<Vec<_>>();
 
-        output = output
-            .into_iter()
-            .filter(|s| included_species.contains(&s.species))
-            .collect();
+        output.retain(|s| included_species.contains(&s.species));
 
         output
     }
