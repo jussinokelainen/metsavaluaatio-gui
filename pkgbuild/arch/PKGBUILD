@@ -2,14 +2,24 @@
 
 pkgname='metsavaluaatio-gui'
 pkgver=0.6.0
-pkgrel=1
+pkgrel=2
 pkgdesc='Työpöytäsovellus metsän analysointiin'
 arch=('x86_64')
 url='ssh://git@github.com:jussinokelainen/metsavaluaatio-gui.git'
 license=('AGPL-3.0-only')
 depends=(
 	'glibc'
-	'gcc-libs'
+	'libasan'
+	'libatomic'
+	'libgfortran'
+	'libgcc'
+	'libgomp'
+	'liblsan'
+	'libobjc'
+	'libquadmath'
+	'libstdc++'
+	'libtsan'
+	'libubsan'
 	'sqlite'
 	'libxkbcommon'
 	'libxkbcommon-x11'
